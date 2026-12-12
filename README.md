@@ -67,13 +67,13 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
      - **`"ALL"`**: tự động quét mọi `<Composition id="...">` trong `remotion/src/Root.tsx` (bỏ qua `_template`) có thư mục `videos/<CompId>/` đầy đủ `audio/mix.wav` và `shots.json`.
      - **Tên 1 video**: `"OversleepShort"`, `"SEIntroShort"`, hoặc tên `<CompId>` mới.
      - **Danh sách tùy chọn**: nhập các Composition ID cách nhau bởi dấu phẩy, ví dụ `"OversleepShort,Video3,Video4"`.
-   - `SCALE`: chọn `1.333333` để xuất **2K (1440×2560)** hoặc `1.0` cho **Full HD dọc (1080×1920)** (`0.5` / `0.75` để test nhanh).
-   - `GL_BACKEND`: để `"auto"` để notebook tự dò backend WebGL GPU nhanh nhất (`angle-vulkan` → `angle-egl` → `egl` → `angle-gl` → `swiftshader`).
-   - `CONCURRENCY`: `2` (hoặc `1` nếu muốn giảm RAM/VRAM).
+   - `SCALE`: chọn `1.0` cho **Full HD dọc (1080×1920)** (mặc định, ổn định & nhanh trên Colab), hoặc `1.333333` để xuất **2K (1440×2560)** (`0.5` / `0.75` để test nhanh).
+   - `GL_BACKEND`: để `"auto"` để notebook tự benchmark tất cả backend WebGL GPU (`angle-egl`, `egl`, `angle-gl`, `angle-vulkan`) trên 2 frame và chọn backend **nhanh nhất** (chỉ fallback sang `swiftshader` nếu mọi backend GPU đều lỗi).
+   - `CONCURRENCY`: `1` (mặc định an toàn cho RAM/VRAM trên Colab; có thể chọn `2` hoặc `4`).
    - `FRAMES`: để trống `""` để render toàn bộ video, hoặc nhập `"0-29"` để test nhanh 1 giây đầu.
    - `SKIP_EXISTING`: tích chọn nếu muốn bỏ qua các video đã có sẵn `out/<comp>/video.mp4`.
 5. Chạy **Cell 3 (Auto-detect & Batch Render)**:
-   - Bundle Remotion **1 lần duy nhất**, chạy probe 2 frame để chọn backend WebGL tốt nhất, rồi lần lượt render `out/<comp>/video.mp4` (`h264`, `--crf=16`) cho toàn bộ danh sách đã chọn.
+   - Bundle Remotion **1 lần duy nhất**, benchmark các backend WebGL để chọn backend nhanh nhất, stream log trực tiếp ra Colab và lần lượt render `out/<comp>/video.mp4` (`h264`, `--crf=16`) kèm tự động fallback (`--concurrency=1` → `--scale=1.0`) nếu gặp lỗi bộ nhớ.
 6. Chạy **Cell 4 (Batch Mux & QA)**:
    - Ghép `video.mp4` với `videos/<comp>/audio/mix.wav` bằng `ffmpeg` (`AAC 192 kbps`) → `out/<comp>/final.mp4`.
    - Chạy `python3 remotion/scripts/short_qa.py` đối chiếu `videos/<comp>/shots.json` → `out/<comp>/qa/`.

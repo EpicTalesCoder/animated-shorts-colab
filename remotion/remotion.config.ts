@@ -54,7 +54,16 @@ const gl: OpenGlRenderer =
     : "angle";
 Config.setChromiumOpenGlRenderer(gl);
 
-const flags: Record<string, string | boolean> = {};
+const flags: Record<string, string | boolean> = {
+  "disable-dev-shm-usage": true,
+};
+
+if (process.getuid?.() === 0) {
+  flags["no-sandbox"] = true;
+  flags["disable-setuid-sandbox"] = true;
+  flags["disable-gpu-sandbox"] = true;
+}
+
 if (process.env.REMOTION_ANGLE) {
   flags["use-angle"] = process.env.REMOTION_ANGLE;
 }
@@ -71,6 +80,22 @@ if (useSwiftshader) {
   flags["ignore-gpu-blocklist"] = true;
 }
 
-if (Object.keys(flags).length > 0) {
-  Config.setChromiumFlags(flags);
+if (process.env.REMOTION_CHROME_ARGS) {
+  for (const raw of process.env.REMOTION_CHROME_ARGS.split(/\s+/)) {
+    const token = raw.trim();
+    if (!token) continue;
+    const stripped = token.replace(/^--/, "");
+    const eq = stripped.indexOf("=");
+    const key = (eq === -1 ? stripped : stripped.slice(0, eq)).toLowerCase();
+    if (
+      !/^[a-z0-9][a-z0-9_-]*$/.test(key) ||
+      key === "user-data-dir" ||
+      key.startsWith("remote-debugging-")
+    ) {
+      continue;
+    }
+    flags[key] = eq === -1 ? true : stripped.slice(eq + 1);
+  }
 }
+
+Config.setChromiumFlags(flags);
