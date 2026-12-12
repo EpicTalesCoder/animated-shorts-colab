@@ -1,0 +1,32 @@
+# Dependencies & build caches
+node_modules/
+remotion/node_modules/
+.remotion/
+dist/
+*.tsbuildinfo
+
+# Render & QA outputs
+out/
+remotion/out/
+remotion-tmp/
+frames_png/
+*.mp4
+*.mov
+*.npz
+qa_bundle.zip
+
+# Audio intermediate stems & cache
+stem_*.wav
+_cache/
+voice/
+
+# Python
+*.pyc
+__pycache__/
+.venv/
+
+# OS / Editor / Logs
+.DS_Store
+*.log
+.env
+.env.*
