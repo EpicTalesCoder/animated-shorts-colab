@@ -1,0 +1,74 @@
+{
+  "defaults": {
+    "voice": "vi-VN-NamMinhNeural",
+    "rate": "+7%",
+    "fps": 30,
+    "lead_sec": 0.15,
+    "target_lufs": -15.0,
+    "ceil_dbtp": -1.2,
+    "duck_db": -3.0,
+    "phonetic_map": {
+      "code": "cốt",
+      "bug": "bắc",
+      "bugs": "bắc",
+      "deadline": "đét lai",
+      "deploy": "đì ploi",
+      "commit": "com mít",
+      "merge": "mơ ch",
+      "review": "rì viu",
+      "server": "sơ vơ",
+      "cache": "két",
+      "debug": "đì bắc",
+      "fix": "phích"
+    }
+  },
+  "videos": [
+    {
+      "id": "LateSleepShort",
+      "slug": "late_sleep",
+      "title": "Chê Mấy Đứa Ngủ Muộn",
+      "rate": "+7%",
+      "mood": "comedy",
+      "tempo_bpm": 126,
+      "key_midi": 62,
+      "segments": [
+        {
+          "tag": "hook",
+          "text": "Đứa nào cũng thề mười một giờ ngủ. Kết quả hai giờ sáng vẫn ôm máy lướt.",
+          "pause_after": 0.22,
+          "light": "golden",
+          "sfx": ["typing", "clock_tick"]
+        },
+        {
+          "tag": "action_alarm",
+          "text": "Bốn giờ mới chợp mắt, sáng chuông réo như cháy nhà vẫn cố đập tắt.",
+          "pause_after": 0.22,
+          "light": "day",
+          "sfx": ["alarm", "thud"]
+        },
+        {
+          "tag": "action_zombie",
+          "text": "Lết tới lớp mặt đơ mất hồn, đầu óc quay cuồng như dính đàn bọ.",
+          "pause_after": 0.24,
+          "light": "day",
+          "sfx": ["whoosh", "zap"]
+        },
+        {
+          "tag": "snap_deadpan",
+          "text": "May mà vẫn kịp điểm danh... Xui là ngủ gật thẳng mặt thầy trên bục!",
+          "pause_after": 0.28,
+          "light": "day",
+          "dropout": true,
+          "sfx": ["scratch", "error_bong"]
+        },
+        {
+          "tag": "twist",
+          "text": "Thề tối nay ngủ sớm á? Tối nay lại hai giờ sáng tiếp!",
+          "pause_after": 0.42,
+          "light": "golden",
+          "sfx": ["whoosh", "clock_tick", "blink"]
+        }
+      ]
+    }
+  ]
+}
