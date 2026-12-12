@@ -30,14 +30,14 @@ const toggles = (): PostToggles => ({
 });
 
 /** Bloom for emissive sources only; MIP chain starts at 540x960-equivalent so glow scales consistently. */
-const makeBloom = () => {
+const makeBloom = (fastMode = false) => {
   const b = new BloomEffect({
     blendFunction: BlendFunction.ADD,
     intensity: 0.5,
     luminanceThreshold: 1.0,
     luminanceSmoothing: 0.2,
     mipmapBlur: true,
-    levels: 6,
+    levels: fastMode ? 4 : 6,
     radius: 0.6,
   });
   const mip = b.mipmapBlurPass;
@@ -61,7 +61,7 @@ const useKit = () => {
   return kit;
 };
 
-const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
+const Inner: React.FC<{ id: number; kit: Kit; fastMode?: boolean }> = ({ id, kit, fastMode = false }) => {
   const f = useCurrentFrame();
   const { camera, scene } = useThree();
   const world = useMemo(() => new World(kit), [kit]);
@@ -70,13 +70,13 @@ const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
   const fx = useMemo(
     () => ({
       ink: new InkPass(scene, camera as THREE.PerspectiveCamera),
-      lens: new LensBlur({ maxCoC: 24, nearScale: 1.2 }),
-      bloom: makeBloom(),
+      lens: new LensBlur({ maxCoC: 24, nearScale: 1.2, fastMode }),
+      bloom: makeBloom(fastMode),
       tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
       grade: new GradeEffect(GRADES.day, GRADE_STRENGTH.day),
       grain: new GrainEffect({ amount: 0.025, cellPx: 1.5 }),
     }),
-    [camera, scene],
+    [camera, scene, fastMode],
   );
   useEffect(() => () => {
     if (typeof fx.ink.dispose === "function") fx.ink.dispose();
@@ -85,14 +85,14 @@ const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
   const post = useMemo(() => {
     const passes: React.ReactElement[] = [];
     if (on.ink) passes.push(<primitive key="ink" object={fx.ink} />);
-    if (on.lens && on.pre) passes.push(<primitive key="pre" object={fx.lens.pre} />);
+    if (on.lens && on.pre && !fastMode) passes.push(<primitive key="pre" object={fx.lens.pre} />);
     if (on.lens) passes.push(<primitive key="lens" object={fx.lens.main} />);
     if (on.bloom) passes.push(<primitive key="bloom" object={fx.bloom} />);
     passes.push(<primitive key="tone" object={fx.tone} />);
     if (on.grade) passes.push(<primitive key="grade" object={fx.grade} />);
     if (on.grain) passes.push(<primitive key="grain" object={fx.grain} />);
-    return <EffectComposer multisampling={4}>{passes}</EffectComposer>;
-  }, [fx, on]);
+    return <EffectComposer multisampling={fastMode ? 0 : 4}>{passes}</EffectComposer>;
+  }, [fx, on, fastMode]);
 
   const cam = camera as THREE.PerspectiveCamera;
   target.copy(world.update(id, f, cam, scene));
@@ -119,7 +119,7 @@ const Inner: React.FC<{ id: number; kit: Kit }> = ({ id, kit }) => {
 
 const dprOverride = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
 
-const ShotView: React.FC<{ id: number; kit: Kit; alpha: number }> = ({ id, kit, alpha }) => (
+const ShotView: React.FC<{ id: number; kit: Kit; alpha: number; fastMode?: boolean }> = ({ id, kit, alpha, fastMode = false }) => (
   <AbsoluteFill style={{ opacity: alpha }}>
     <ThreeCanvas
       width={1080}
@@ -129,12 +129,12 @@ const ShotView: React.FC<{ id: number; kit: Kit; alpha: number }> = ({ id, kit, 
       gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
       camera={{ fov: 40, near: 0.2, far: 1500 }}
     >
-      <Inner id={id} kit={kit} />
+      <Inner id={id} kit={kit} fastMode={fastMode} />
     </ThreeCanvas>
   </AbsoluteFill>
 );
 
-export const ShortComp: React.FC = () => {
+export const ShortComp: React.FC<{ fastMode?: boolean }> = ({ fastMode = false }) => {
   const f = useCurrentFrame();
   const kit = useKit();
   if (!kit) return null;
@@ -142,7 +142,7 @@ export const ShortComp: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: "#cfe3f2" }}>
       {layersAt(f).map((l, i) => (
-        <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />
+        <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} fastMode={fastMode} />
       ))}
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
     </AbsoluteFill>

@@ -14,6 +14,7 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={1080}
         height={1920}
+        defaultProps={{ fastMode: false }}
       />
       <Composition
         id="OversleepShort"
@@ -22,6 +23,7 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={1080}
         height={1920}
+        defaultProps={{ fastMode: false }}
       />
       <Composition
         id="LateSleepShort"
@@ -30,6 +32,7 @@ export const RemotionRoot: React.FC = () => {
         fps={30}
         width={1080}
         height={1920}
+        defaultProps={{ fastMode: false }}
       />
     </>
   );

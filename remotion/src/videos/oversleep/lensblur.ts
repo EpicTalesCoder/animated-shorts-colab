@@ -70,14 +70,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 type Stage = { taps: number; spread: number; nearTaps: number; rot: number };
 const PRE: Stage = { taps: 16, spread: 0.287, nearTaps: 0, rot: 0.61 };
 const MAIN: Stage = { taps: 64, spread: 0.958, nearTaps: 32, rot: 0 };
+const PRE_FAST: Stage = { taps: 8, spread: 0.287, nearTaps: 0, rot: 0.61 };
+const MAIN_FAST: Stage = { taps: 32, spread: 0.958, nearTaps: 16, rot: 0 };
 
 export class LensBlurEffect extends Effect {
-  constructor({ maxCoC = 24, nearScale = 1.2, stage = MAIN }: { maxCoC?: number; nearScale?: number; stage?: Stage } = {}) {
+  constructor({ maxCoC = 24, nearScale = 1.2, fastMode = false, stage }: { maxCoC?: number; nearScale?: number; fastMode?: boolean; stage?: Stage } = {}) {
+    const s = stage ?? (fastMode ? MAIN_FAST : MAIN);
     super("LensBlurEffect", frag, {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
       defines: new Map<string, string>([
-        ["TAPS", String(stage.taps)], ["SPREAD", stage.spread.toFixed(4)], ["NEAR_TAPS", String(stage.nearTaps)], ["ROT", stage.rot.toFixed(4)],
+        ["TAPS", String(s.taps)], ["SPREAD", s.spread.toFixed(4)], ["NEAR_TAPS", String(s.nearTaps)], ["ROT", s.rot.toFixed(4)],
       ]),
       uniforms: new Map<string, Uniform>([
         ["focus", new Uniform(10)], ["cInf", new Uniform(0)], ["nearScale", new Uniform(nearScale)], ["maxCoC", new Uniform(maxCoC)],
@@ -94,9 +97,9 @@ export class LensBlurEffect extends Effect {
 export class LensBlur {
   readonly pre: LensBlurEffect;
   readonly main: LensBlurEffect;
-  constructor({ maxCoC = 24, nearScale = 1.2 } = {}) {
-    this.pre = new LensBlurEffect({ maxCoC, nearScale, stage: PRE });
-    this.main = new LensBlurEffect({ maxCoC, nearScale, stage: MAIN });
+  constructor({ maxCoC = 24, nearScale = 1.2, fastMode = false }: { maxCoC?: number; nearScale?: number; fastMode?: boolean } = {}) {
+    this.pre = new LensBlurEffect({ maxCoC, nearScale, stage: fastMode ? PRE_FAST : PRE });
+    this.main = new LensBlurEffect({ maxCoC, nearScale, stage: fastMode ? MAIN_FAST : MAIN });
   }
   set focus(v: number) { this.pre.focus = v; this.main.focus = v; }
   set cInf(v: number) { this.pre.cInf = v; this.main.cInf = v; }

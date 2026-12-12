@@ -61,19 +61,21 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
 1. Nhấn nút **Open In Colab** ở trên để mở [`render_colab.ipynb`](./render_colab.ipynb).
 2. Trên thanh menu Colab, bật GPU: **Runtime → Change runtime type → T4 GPU** (hoặc **L4 GPU**).
 3. Chạy **Cell 1 (Setup Environment)**:
-   - Kiểm tra GPU (`nvidia-smi`), clone/pull repo này, cài Node.js 22, Google Chrome + thư viện WebGL/Vulkan/EGL, `ffmpeg`, thư viện Python QA (`numpy`, `pillow`, `scipy`) và `npm ci` trong `remotion/`.
+   - Kiểm tra GPU (`nvidia-smi`), tự tìm `libEGL_nvidia.so*` / `libGLX_nvidia.so*` để tạo manifest `10_nvidia.json` / `nvidia_icd.json` (nếu thiếu) và in chẩn đoán rõ ràng xem container có driver NVIDIA OpenGL/EGL hay Colab chỉ cấp CUDA (WebGL chạy CPU).
+   - Clone/pull repo này, cài Node.js 22, Google Chrome + thư viện WebGL/Vulkan/EGL, `ffmpeg`, thư viện Python QA (`numpy`, `pillow`, `scipy`) và `npm ci` trong `remotion/`.
 4. Chạy **Cell 2 (Batch Render Parameters & Discovery)** để chọn chế độ render:
    - `COMPOSITION`:
      - **`"ALL"`**: tự động quét mọi `<Composition id="...">` trong `remotion/src/Root.tsx` (bỏ qua `_template`) có thư mục `videos/<CompId>/` đầy đủ `audio/mix.wav` và `shots.json`.
      - **Tên 1 video**: `"OversleepShort"`, `"SEIntroShort"`, hoặc tên `<CompId>` mới.
      - **Danh sách tùy chọn**: nhập các Composition ID cách nhau bởi dấu phẩy, ví dụ `"OversleepShort,Video3,Video4"`.
-   - `SCALE`: chọn `1.0` cho **Full HD dọc (1080×1920)** (mặc định, ổn định & nhanh trên Colab), hoặc `1.333333` để xuất **2K (1440×2560)** (`0.5` / `0.75` để test nhanh).
-   - `GL_BACKEND`: để `"auto"` để notebook tự benchmark tất cả backend WebGL GPU (`angle-egl`, `egl`, `angle-gl`, `angle-vulkan`) trên 2 frame và chọn backend **nhanh nhất** (chỉ fallback sang `swiftshader` nếu mọi backend GPU đều lỗi).
-   - `CONCURRENCY`: `1` (mặc định an toàn cho RAM/VRAM trên Colab; có thể chọn `2` hoặc `4`).
+   - `SCALE`: chọn `"1.0"` cho **Full HD dọc (1080×1920)** (mặc định, ổn định & nhanh trên Colab), hoặc `"1.333333"` để xuất **2K (1440×2560)** (`"0.5"` / `"0.75"` để test nhanh).
+   - `GL_BACKEND`: để `"auto"` để notebook tự benchmark các backend WebGL (`angle-egl`, `egl`, `angle-gl`, `angle-vulkan`, và tự động gộp thêm `swiftshader` khi không có `nvidia_icd.json` / `10_nvidia.json` để so tốc độ với Mesa `llvmpipe`) rồi chọn backend **nhanh nhất**.
+   - `CONCURRENCY`: `"auto"` (mặc định: benchmark 4 frame `concurrency=2` vs `1` ở `SCALE` hiện tại để chọn mức nhanh hơn mà ổn định; hoặc chọn `"1"`, `"2"`, `"4"`).
+   - `FAST_MODE`: mặc định `True` trên Colab (truyền `--props={"fastMode":true}` để giảm MSAA `4→0`, Bloom `6→4` levels và giảm 50% sample DOF trong `lensblur.ts` giúp tăng tốc rõ rệt; render local vẫn giữ mặc định `fastMode: false` để đạt chất lượng tối đa).
    - `FRAMES`: để trống `""` để render toàn bộ video, hoặc nhập `"0-29"` để test nhanh 1 giây đầu.
    - `SKIP_EXISTING`: tích chọn nếu muốn bỏ qua các video đã có sẵn `out/<comp>/video.mp4`.
 5. Chạy **Cell 3 (Auto-detect & Batch Render)**:
-   - Bundle Remotion **1 lần duy nhất**, benchmark các backend WebGL để chọn backend nhanh nhất, stream log trực tiếp ra Colab và lần lượt render `out/<comp>/video.mp4` (`h264`, `--crf=16`) kèm tự động fallback (`--concurrency=1` → `--scale=1.0`) nếu gặp lỗi bộ nhớ.
+   - Bundle Remotion **1 lần duy nhất**, benchmark backend WebGL + auto-detect `CONCURRENCY`, stream log trực tiếp ra Colab và lần lượt render `out/<comp>/video.mp4` (`h264`, `--crf=16`) kèm tự động fallback (`--concurrency=1` → `--scale=1.0`) nếu gặp lỗi bộ nhớ.
 6. Chạy **Cell 4 (Batch Mux & QA)**:
    - Ghép `video.mp4` với `videos/<comp>/audio/mix.wav` bằng `ffmpeg` (`AAC 192 kbps`) → `out/<comp>/final.mp4`.
    - Chạy `python3 remotion/scripts/short_qa.py` đối chiếu `videos/<comp>/shots.json` → `out/<comp>/qa/`.
