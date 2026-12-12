@@ -1,5 +1,6 @@
-// usage: node scripts/bridge-stills.mjs <outPrefix> <frame,frame,...> [scale]  (bundles once, jpeg)
+// usage: node scripts/bridge-stills.mjs [--comp <CompositionId>] <outPrefix> <frame,frame,...> [scale]  (bundles once, jpeg)
 // BRIDGE_ENTRY=src/sandboxes/<name>/index.tsx renders a sandbox copy instead of the main project entry.
+// Composition ID precedence: --comp <id> CLI flag > REMOTION_COMP env > COMP_ID env > "SEIntroShort".
 import fs from "node:fs";
 import path from "node:path";
 if (process.env.REMOTION_TMP) {
@@ -9,14 +10,33 @@ if (process.env.REMOTION_TMP) {
 import { bundle } from "@remotion/bundler";
 import { renderStill, selectComposition } from "@remotion/renderer";
 
-const [prefix, frames, scale = "0.5"] = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+let cliComp = "";
+const positional = [];
+for (let i = 0; i < rawArgs.length; i++) {
+  const a = rawArgs[i];
+  if (a === "--comp" || a === "-c") {
+    if (i + 1 >= rawArgs.length || rawArgs[i + 1].startsWith("-")) {
+      console.error("Missing value for --comp");
+      process.exit(1);
+    }
+    cliComp = rawArgs[++i];
+  } else if (a.startsWith("--comp=")) {
+    cliComp = a.slice("--comp=".length);
+  } else {
+    positional.push(a);
+  }
+}
+
+const [prefix, frames, scale = "0.5"] = positional;
 if (!prefix || !frames) {
-  console.error("Usage: node scripts/bridge-stills.mjs <outPrefix> <frame,frame,...> [scale]");
+  console.error("Usage: node scripts/bridge-stills.mjs [--comp <CompositionId>] <outPrefix> <frame,frame,...> [scale]");
   process.exit(1);
 }
 fs.mkdirSync(path.dirname(path.resolve(prefix + "0.jpg")), { recursive: true });
 
 const browserExecutable =
+  process.env.REMOTION_CHROME_EXE ||
   process.env.REMOTION_CHROME ||
   (["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => fs.existsSync(p)) ?? null);
 const gl = process.env.REMOTION_GL || "angle";
@@ -24,7 +44,8 @@ const chromiumOptions = {
   gl,
   flags: { "enable-unsafe-swiftshader": true },
 };
-const compId = process.env.COMP_ID || "SEIntroShort";
+const compId = cliComp || process.env.REMOTION_COMP || process.env.COMP_ID || "SEIntroShort";
+console.log(`Rendering stills for composition: ${compId}`);
 
 const serveUrl = await bundle({
   entryPoint: path.resolve(process.env.BRIDGE_ENTRY || "src/index.ts"),

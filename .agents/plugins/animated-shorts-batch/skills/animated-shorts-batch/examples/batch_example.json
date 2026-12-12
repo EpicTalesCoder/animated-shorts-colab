@@ -1,0 +1,124 @@
+{
+  "defaults": {
+    "voice": "vi-VN-NamMinhNeural",
+    "rate": "+4%",
+    "fps": 30,
+    "lead_sec": 0.15,
+    "target_lufs": -15.0,
+    "ceil_dbtp": -1.2,
+    "duck_db": -3.0,
+    "phonetic_map": {
+      "code": "cốt",
+      "bug": "bắc",
+      "bugs": "bắc",
+      "deadline": "đét lai",
+      "deploy": "đì ploi",
+      "commit": "com mít",
+      "merge": "mơ ch",
+      "server": "sơ vơ",
+      "cache": "két",
+      "debug": "đì bắc",
+      "fix": "phích"
+    }
+  },
+  "videos": [
+    {
+      "id": "CoffeeBugShort",
+      "slug": "coffee_bug",
+      "title": "Cà Phê Và Con Bug",
+      "rate": "+6%",
+      "mood": "comedy",
+      "tempo_bpm": 132,
+      "key_midi": 65,
+      "segments": [
+        {
+          "tag": "hook",
+          "text": "Hai giờ sáng, Nam uống thêm ly cà phê để sửa một dòng code cuối.",
+          "pause_after": 0.20,
+          "light": "golden",
+          "sfx": ["typing", "clock_tick"]
+        },
+        {
+          "tag": "action",
+          "text": "Gõ xong dấu chấm phẩy, cả màn hình bỗng bốc khói, ba con bug nhảy ra ăn mừng.",
+          "pause_after": 0.24,
+          "light": "day",
+          "sfx": ["pop", "zap", "alarm"]
+        },
+        {
+          "tag": "twist",
+          "text": "May mà chỉ sai một chữ... Xui là mai đã phải nộp đồ án!",
+          "pause_after": 0.40,
+          "light": "day",
+          "dropout": true,
+          "sfx": ["scratch", "blink"]
+        }
+      ]
+    },
+    {
+      "id": "GitForcePushShort",
+      "slug": "git_force_push",
+      "title": "Một Cú Force Push",
+      "rate": "+5%",
+      "mood": "upbeat",
+      "tempo_bpm": 124,
+      "key_midi": 60,
+      "segments": [
+        {
+          "tag": "hook",
+          "text": "Cả nhóm thức ba đêm để ghép xong tính năng mới lên Git.",
+          "pause_after": 0.18,
+          "light": "day",
+          "sfx": ["typing", "chime"]
+        },
+        {
+          "tag": "snap",
+          "text": "Nam thấy báo lỗi xung đột nên bấm nút ép đẩy cho nhanh.",
+          "pause_after": 0.30,
+          "light": "day",
+          "sfx": ["thud", "boom"]
+        },
+        {
+          "tag": "twist",
+          "text": "Xung đột biến mất thật... và cả code của ba bạn cũng bay màu theo.",
+          "pause_after": 0.42,
+          "light": "day",
+          "dropout": true,
+          "sfx": ["scratch", "error_bong"]
+        }
+      ]
+    },
+    {
+      "id": "FivePillarsRecapShort",
+      "slug": "five_pillars_recap",
+      "title": "Năm Bước Xây Phần Mềm",
+      "rate": "+0%",
+      "mood": "tech",
+      "tempo_bpm": 120,
+      "key_midi": 60,
+      "segments": [
+        {
+          "tag": "hook",
+          "text": "Muốn sản phẩm không sụp đổ lúc thuyết trình, đừng vội mở máy gõ code ngay.",
+          "pause_after": 0.22,
+          "light": "day",
+          "sfx": ["alert", "whoosh"]
+        },
+        {
+          "tag": "pillars",
+          "text": "Hãy hỏi kỹ yêu cầu, vẽ kiến trúc rõ ràng, dùng Git chuẩn chỉnh và kiểm thử trước khi deploy.",
+          "pause_after": 0.22,
+          "light": "golden",
+          "sfx": ["chime", "zap"]
+        },
+        {
+          "tag": "payoff",
+          "text": "Làm đúng quy trình từ đầu, bạn vừa qua môn nhẹ nhàng lại còn ngủ ngon giấc.",
+          "pause_after": 0.40,
+          "light": "day",
+          "sfx": ["sparkle", "chime"]
+        }
+      ]
+    }
+  ]
+}
