@@ -1,0 +1,72 @@
+{
+  "defaults": {
+    "voice": "vi-VN-NamMinhNeural",
+    "rate": "+7%",
+    "fps": 30,
+    "lead_sec": 0.15,
+    "target_lufs": -15.0,
+    "ceil_dbtp": -1.2,
+    "duck_db": -3.0,
+    "phonetic_map": {
+      "UA": "u a",
+      "camp": "kem",
+      "check": "chếch",
+      "CPI": "xi pi ai",
+      "ROAS": "rô át",
+      "scale": "sờ keo",
+      "code": "cốt",
+      "bug": "bắc",
+      "bugs": "bắc",
+      "deadline": "đét lai"
+    }
+  },
+  "videos": [
+    {
+      "id": "UACampShort",
+      "slug": "ua_camp",
+      "title": "Nỗi Khổ Dân UA Check Camp Mỗi Ngày",
+      "rate": "+7%",
+      "mood": "comedy",
+      "tempo_bpm": 126,
+      "key_midi": 64,
+      "segments": [
+        {
+          "tag": "hook",
+          "text": "Sáu giờ sáng chưa kịp đánh răng, dân UA đã ôm máy check camp xem đêm qua tiền có bay sạch không.",
+          "pause_after": 0.22,
+          "light": "golden",
+          "sfx": ["alarm", "typing"]
+        },
+        {
+          "tag": "action_scale",
+          "text": "Thấy CPI xanh đẹp, hí hửng tăng ngân sách một phát. Chưa đầy tiếng sau cả bảng đỏ lòm, chuông réo inh ỏi!",
+          "pause_after": 0.24,
+          "light": "day",
+          "sfx": ["chime", "boom", "alarm"]
+        },
+        {
+          "tag": "action_chaos",
+          "text": "Camp này vừa xanh thì camp kia chết yểu, quảng cáo chai sạch, đầu óc quay cuồng như dính đàn bọ.",
+          "pause_after": 0.24,
+          "light": "day",
+          "sfx": ["whoosh", "thud", "zap"]
+        },
+        {
+          "tag": "snap_deadpan",
+          "text": "May mà chỉ tụt một chiến dịch... Xui là sếp đang chiếu thẳng bảng số lên màn hình phòng họp!",
+          "pause_after": 0.28,
+          "light": "day",
+          "dropout": true,
+          "sfx": ["scratch", "error_bong"]
+        },
+        {
+          "tag": "twist",
+          "text": "Hứa tối nay tắt máy ngủ sớm á? Hai giờ sáng lại trợn mắt canh camp tiếp!",
+          "pause_after": 0.42,
+          "light": "golden",
+          "sfx": ["whoosh", "clock_tick", "blink"]
+        }
+      ]
+    }
+  ]
+}

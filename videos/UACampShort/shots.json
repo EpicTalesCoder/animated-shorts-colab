@@ -1,0 +1,16 @@
+{
+  "shots": [
+    { "id": 1, "a": 0, "b": 161, "name": "hook_morning_check", "light": "golden" },
+    { "id": 2, "a": 161, "b": 372, "name": "action_scale_crash", "light": "day" },
+    { "id": 3, "a": 372, "b": 527, "name": "action_plaza_chaos", "light": "day" },
+    { "id": 4, "a": 527, "b": 693, "name": "snap_meeting_deadpan", "light": "day" },
+    { "id": 5, "a": 693, "b": 841, "name": "twist_2am_camp", "light": "night" }
+  ],
+  "xfade": [],
+  "flash": [],
+  "planned": [
+    [298, 308],
+    [411, 421],
+    [597, 607]
+  ]
+}

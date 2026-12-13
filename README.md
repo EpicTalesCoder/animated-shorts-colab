@@ -10,6 +10,7 @@ Kho lưu trữ đóng gói các video short dựng bằng **Remotion + React Thr
 
 | Composition ID | Tiêu đề | Thời lượng | Nội dung |
 | :--- | :--- | :--- | :--- |
+| **`UACampShort`** | *Nỗi Khổ Dân UA Check Camp Mỗi Ngày* | 28.03s (841 frames @ 30fps) | 6 giờ sáng chưa kịp đánh răng đã check camp, tăng ngân sách phát đỏ lòm báo động réo, camp xanh/chết yểu quay cuồng, sếp chiếu thẳng bảng số phòng họp — tối lại 2 giờ sáng canh tiếp. |
 | **`LateSleepShort`** | *Chê Mấy Đứa Ngủ Muộn* | 21.00s (630 frames @ 30fps) | Thề 11 giờ ngủ nhưng 2 giờ sáng vẫn ôm máy, 7 giờ đập chuông báo thức, lết lên lớp ngủ gật thẳng mặt thầy — rồi tối đó lại 2 giờ sáng tiếp. |
 | **`OversleepShort`** | *Ngủ quá nhiều* | 13.07s (392 frames @ 30fps) | Tắt báo thức thêm 5 phút, mặt trời vút qua trưa, hoảng loạn chạy ra cửa — cú twist Chủ nhật. |
 | **`SEIntroShort`** | *Cây Cầu Phần Mềm* | 59.50s (1785 frames @ 30fps) | Giới thiệu môn Công nghệ Phần mềm qua phép ẩn dụ cây cầu và 5 trụ cột SE. |

@@ -1,0 +1,517 @@
+[
+  {
+    "word": "Sáu",
+    "start": 0.175,
+    "end": 0.467
+  },
+  {
+    "word": "giờ",
+    "start": 0.467,
+    "end": 0.619
+  },
+  {
+    "word": "sáng",
+    "start": 0.619,
+    "end": 0.888
+  },
+  {
+    "word": "chưa",
+    "start": 0.888,
+    "end": 1.039
+  },
+  {
+    "word": "kịp",
+    "start": 1.039,
+    "end": 1.238
+  },
+  {
+    "word": "đánh",
+    "start": 1.238,
+    "end": 1.413
+  },
+  {
+    "word": "răng",
+    "start": 1.413,
+    "end": 1.705
+  },
+  {
+    "word": "dân",
+    "start": 1.857,
+    "end": 2.161
+  },
+  {
+    "word": "UA",
+    "start": 2.161,
+    "end": 2.535
+  },
+  {
+    "word": "đã",
+    "start": 2.535,
+    "end": 2.663
+  },
+  {
+    "word": "ôm",
+    "start": 2.663,
+    "end": 2.803
+  },
+  {
+    "word": "máy",
+    "start": 2.803,
+    "end": 2.979
+  },
+  {
+    "word": "check",
+    "start": 2.979,
+    "end": 3.201
+  },
+  {
+    "word": "camp",
+    "start": 3.201,
+    "end": 3.388
+  },
+  {
+    "word": "xem",
+    "start": 3.388,
+    "end": 3.832
+  },
+  {
+    "word": "đêm",
+    "start": 3.832,
+    "end": 4.053
+  },
+  {
+    "word": "qua",
+    "start": 4.053,
+    "end": 4.194
+  },
+  {
+    "word": "tiền",
+    "start": 4.194,
+    "end": 4.462
+  },
+  {
+    "word": "có",
+    "start": 4.462,
+    "end": 4.567
+  },
+  {
+    "word": "bay",
+    "start": 4.568,
+    "end": 4.708
+  },
+  {
+    "word": "sạch",
+    "start": 4.708,
+    "end": 4.883
+  },
+  {
+    "word": "không",
+    "start": 4.883,
+    "end": 5.163
+  },
+  {
+    "word": "Thấy",
+    "start": 5.403,
+    "end": 5.637
+  },
+  {
+    "word": "CPI",
+    "start": 5.637,
+    "end": 6.291
+  },
+  {
+    "word": "xanh",
+    "start": 6.291,
+    "end": 6.513
+  },
+  {
+    "word": "đẹp",
+    "start": 6.513,
+    "end": 6.735
+  },
+  {
+    "word": "hí",
+    "start": 6.945,
+    "end": 7.144
+  },
+  {
+    "word": "hửng",
+    "start": 7.144,
+    "end": 7.378
+  },
+  {
+    "word": "tăng",
+    "start": 7.378,
+    "end": 7.553
+  },
+  {
+    "word": "ngân",
+    "start": 7.553,
+    "end": 7.728
+  },
+  {
+    "word": "sách",
+    "start": 7.728,
+    "end": 7.95
+  },
+  {
+    "word": "một",
+    "start": 7.95,
+    "end": 8.09
+  },
+  {
+    "word": "phát",
+    "start": 8.09,
+    "end": 8.359
+  },
+  {
+    "word": "Chưa",
+    "start": 9.138,
+    "end": 9.43
+  },
+  {
+    "word": "đầy",
+    "start": 9.43,
+    "end": 9.582
+  },
+  {
+    "word": "tiếng",
+    "start": 9.582,
+    "end": 9.851
+  },
+  {
+    "word": "sau",
+    "start": 9.851,
+    "end": 10.061
+  },
+  {
+    "word": "cả",
+    "start": 10.061,
+    "end": 10.225
+  },
+  {
+    "word": "bảng",
+    "start": 10.225,
+    "end": 10.447
+  },
+  {
+    "word": "đỏ",
+    "start": 10.447,
+    "end": 10.634
+  },
+  {
+    "word": "lòm",
+    "start": 10.634,
+    "end": 10.961
+  },
+  {
+    "word": "chuông",
+    "start": 11.124,
+    "end": 11.428
+  },
+  {
+    "word": "réo",
+    "start": 11.428,
+    "end": 11.65
+  },
+  {
+    "word": "inh",
+    "start": 11.65,
+    "end": 11.825
+  },
+  {
+    "word": "ỏi",
+    "start": 11.825,
+    "end": 12.164
+  },
+  {
+    "word": "Camp",
+    "start": 12.424,
+    "end": 12.704
+  },
+  {
+    "word": "này",
+    "start": 12.704,
+    "end": 12.891
+  },
+  {
+    "word": "vừa",
+    "start": 12.891,
+    "end": 13.055
+  },
+  {
+    "word": "xanh",
+    "start": 13.055,
+    "end": 13.312
+  },
+  {
+    "word": "thì",
+    "start": 13.312,
+    "end": 13.429
+  },
+  {
+    "word": "camp",
+    "start": 13.429,
+    "end": 13.662
+  },
+  {
+    "word": "kia",
+    "start": 13.662,
+    "end": 13.849
+  },
+  {
+    "word": "chết",
+    "start": 13.849,
+    "end": 14.106
+  },
+  {
+    "word": "yểu",
+    "start": 14.106,
+    "end": 14.445
+  },
+  {
+    "word": "quảng",
+    "start": 14.597,
+    "end": 14.842
+  },
+  {
+    "word": "cáo",
+    "start": 14.842,
+    "end": 15.041
+  },
+  {
+    "word": "chai",
+    "start": 15.041,
+    "end": 15.216
+  },
+  {
+    "word": "sạch",
+    "start": 15.216,
+    "end": 15.485
+  },
+  {
+    "word": "đầu",
+    "start": 15.672,
+    "end": 15.929
+  },
+  {
+    "word": "óc",
+    "start": 15.929,
+    "end": 16.069
+  },
+  {
+    "word": "quay",
+    "start": 16.069,
+    "end": 16.221
+  },
+  {
+    "word": "cuồng",
+    "start": 16.221,
+    "end": 16.466
+  },
+  {
+    "word": "như",
+    "start": 16.466,
+    "end": 16.641
+  },
+  {
+    "word": "dính",
+    "start": 16.641,
+    "end": 16.828
+  },
+  {
+    "word": "đàn",
+    "start": 16.828,
+    "end": 17.004
+  },
+  {
+    "word": "bọ",
+    "start": 17.004,
+    "end": 17.331
+  },
+  {
+    "word": "May",
+    "start": 17.591,
+    "end": 18.011
+  },
+  {
+    "word": "mà",
+    "start": 18.011,
+    "end": 18.186
+  },
+  {
+    "word": "chỉ",
+    "start": 18.186,
+    "end": 18.385
+  },
+  {
+    "word": "tụt",
+    "start": 18.385,
+    "end": 18.607
+  },
+  {
+    "word": "một",
+    "start": 18.607,
+    "end": 18.782
+  },
+  {
+    "word": "chiến",
+    "start": 18.782,
+    "end": 19.039
+  },
+  {
+    "word": "dịch",
+    "start": 19.039,
+    "end": 19.261
+  },
+  {
+    "word": "Xui",
+    "start": 20.041,
+    "end": 20.438
+  },
+  {
+    "word": "là",
+    "start": 20.438,
+    "end": 20.543
+  },
+  {
+    "word": "sếp",
+    "start": 20.543,
+    "end": 20.812
+  },
+  {
+    "word": "đang",
+    "start": 20.812,
+    "end": 20.999
+  },
+  {
+    "word": "chiếu",
+    "start": 20.999,
+    "end": 21.209
+  },
+  {
+    "word": "thẳng",
+    "start": 21.209,
+    "end": 21.419
+  },
+  {
+    "word": "bảng",
+    "start": 21.419,
+    "end": 21.618
+  },
+  {
+    "word": "số",
+    "start": 21.618,
+    "end": 21.875
+  },
+  {
+    "word": "lên",
+    "start": 21.875,
+    "end": 22.062
+  },
+  {
+    "word": "màn",
+    "start": 22.062,
+    "end": 22.225
+  },
+  {
+    "word": "hình",
+    "start": 22.225,
+    "end": 22.4
+  },
+  {
+    "word": "phòng",
+    "start": 22.4,
+    "end": 22.587
+  },
+  {
+    "word": "họp",
+    "start": 22.587,
+    "end": 22.809
+  },
+  {
+    "word": "Hứa",
+    "start": 23.109,
+    "end": 23.343
+  },
+  {
+    "word": "tối",
+    "start": 23.343,
+    "end": 23.53
+  },
+  {
+    "word": "nay",
+    "start": 23.53,
+    "end": 23.717
+  },
+  {
+    "word": "tắt",
+    "start": 23.717,
+    "end": 23.927
+  },
+  {
+    "word": "máy",
+    "start": 23.927,
+    "end": 24.126
+  },
+  {
+    "word": "ngủ",
+    "start": 24.126,
+    "end": 24.324
+  },
+  {
+    "word": "sớm",
+    "start": 24.324,
+    "end": 24.57
+  },
+  {
+    "word": "á",
+    "start": 24.57,
+    "end": 24.815
+  },
+  {
+    "word": "Hai",
+    "start": 25.594,
+    "end": 25.84
+  },
+  {
+    "word": "giờ",
+    "start": 25.84,
+    "end": 26.05
+  },
+  {
+    "word": "sáng",
+    "start": 26.05,
+    "end": 26.319
+  },
+  {
+    "word": "lại",
+    "start": 26.319,
+    "end": 26.459
+  },
+  {
+    "word": "trợn",
+    "start": 26.459,
+    "end": 26.727
+  },
+  {
+    "word": "mắt",
+    "start": 26.727,
+    "end": 26.903
+  },
+  {
+    "word": "canh",
+    "start": 26.903,
+    "end": 27.101
+  },
+  {
+    "word": "camp",
+    "start": 27.101,
+    "end": 27.335
+  },
+  {
+    "word": "tiếp",
+    "start": 27.335,
+    "end": 27.592
+  }
+]
