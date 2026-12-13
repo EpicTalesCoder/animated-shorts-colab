@@ -80,6 +80,10 @@ All assets below live inside `remotion/src/videos/_template/` (and `se_intro/` +
 - **Nightstand & Animated Alarm Clocks (`makeClock`, `alarmFaceTex`)**: Brass twin-bell alarm clock with animated hour/minute hands (`setClockTime(rig, hour)`), squashing snooze plunger, and 3 stackable extra clocks.
 - **Porch, Hinged Front Door & Sunday Calendar (`doorPivot`, `calendarIconTex`, `streetHD`)**: Swinging front door (`x = 4.22`), sloped porch roof, `calendarIconTex()` (6 grey weekday squares + glowing red 7th Sunday sun box, zero letters/numbers), and empty neighborhood street (`streetHD()`).
 
+### Night-Owl Bedroom, 2 AM Desk & Classroom (`late_sleep/world.ts` & `paint.ts`)
+- **2:00 AM Night Bedroom & Glowing Desk (`monitorScrollTex`)**: Reuses open-stage bedroom with dark night sky outside the window, `woodDeskHD()` dev desk, `monitorScrollTex()` unlit glowing scrolling feed screen, stacked coffee mugs (`2` in Shot 1, `3` in Shot 5), and alarm clock set to `2:00`.
+- **Classroom Podium, Blackboard & Front Bench**: Campus classroom stage with slate blackboard, navy campus banner, wooden lecture podium + open laptop (`monitorTex("code")`) for `LECTURER`, and low open front bench (`<= 0.72 m`) for `NAM` (`sleepy` + `fxZzz`) without chest/face occlusion.
+
 ### Nature & Street Props (`build.ts` `prop()` / `kitClone()`)
 - **Vegetation (`VEG`)**: `tree_oak`, `tree_default`, `tree_detailed`, `tree_fat`, `tree-high-round`, `tree`, `tree_cone`, `plant_bushLarge`, `plant_bushDetailed`, `plant_bush`, `hedge`.
 - **Street / Safety / Foreground (`PROC_RAD`)**: `bollard_gantry`, `bollard_stone`, `hazard_cone`, `sticky_cube`, `lantern`, `stall-bench`, `bench`, `cart`, `flower_redA`, `flower_yellowA`, `flower_purpleA`, `banner-navy`, `banner-teal`.
@@ -92,4 +96,26 @@ All assets below live inside `remotion/src/videos/_template/` (and `se_intro/` +
 | :--- | :--- | :--- | :--- | :--- |
 | **`day`** | `az: 75°`, `el: 48°` | `#3e7fd2` → `#b8d0ec`, fog `25..300m` | `[1.0, 0.94, 0.92]`, `actorShadow: false` (contact blob + tail) | Crisp daytime campus, comedy chaos, bright neighborhood |
 | **`golden`** | `az: 6°`, `el: 7°` | `#6a4f8c` → `#ffd08a`, sun disc + halo, fog `50..380m` | `[1.0, 0.78, 0.56]`, `actorShadow: true` | Warm sunrise (`oversleep` Shot 1), inspirational golden blueprint |
-| **Timelapse (`oversleep`)** | Interpolated `golden` → `day` via `sunMixAt()` | Smooth 5-stop sky & fog mix | Smooth `lerp3()` across `LIGHTS` & `LOOK` | Time-of-day transitions inside one shot |
+| **`night`** | `az: 24°`, `el: 22°` | `#0e1530` → `#223462`, moonlight disc `#dce8ff`, fog `40..360m` | `[0.88, 0.92, 1.06]`, `actorShadow: false` | 2:00 AM bedroom, late-night scrolling/coding (`late_sleep` Shots 1 & 5) |
+| **Timelapse** | Interpolated `night` → `golden` → `day` via `sunMixAt()` | Smooth 5-stop sky & fog mix | Smooth `lerp3()` across `LIGHTS` & `LOOK` | Time-of-day transitions inside one shot (`oversleep`, `late_sleep`) |
+
+---
+
+## 4. Vietnamese Karaoke Subtitles Overlay (`remotion/src/shared/Subtitles.tsx`)
+
+- **Exports**: `WordTiming`, `SubtitleChunk`, `buildSubtitleChunks(words)`, and `<Subtitles words={WORDS} enabled={subtitles} />`.
+- **Data Flow**: Each composition imports its local `./words.json` (`remotion/src/videos/<slug>/words.json`, auto-synced by `batch_voice.py` and `new_short.py`) and accepts `subtitles?: boolean` (default `true` in `Root.tsx` `defaultProps` and `Bridge.tsx`).
+- **Styling & Safe Zone**: Height-scaled (`s = height / 1920`, identical proportions at `0.5x`, `1.0x`, `1.333333x`), positioned in lower-third safe zone (`bottom: 13%`, `left/right: 5%`), 2–4 word clause-aware chunks (max ~22 chars, zero single-word orphans), active word highlighted in `#FFE14D` (`scale(1.08)`), `#241726` plum-ink stroke with `paintOrder: "stroke fill"`, `lineHeight: 1.26`, `overflow: "visible"` so all stacked Vietnamese diacritics (`ấ, ề, ỗ, ử, ệ, ộ`) stay razor-sharp.
+- **Mount Order**: Render `<Subtitles>` inside `<AbsoluteFill>` after the `<ThreeCanvas>` / `ShotView` layers and before any white flash overlay (`zIndex: 60`).
+
+---
+
+## 5. Turbo Three.js & Colab GPU Performance Invariants (`_template/`)
+
+Preserve these optimizations built into `_template/` whenever adapting a new short (keeps **2.25×** steady-state speedup on CPU and maximizes throughput on Colab L4/T4 GPU + `CONCURRENCY="auto"`):
+- **`Bridge.tsx`**: `dpr={[0.25, 2]}` (avoids supersampling at `--scale < 1`), `shadows={fastMode ? "percentage" : true}`, `EffectComposer multisampling={fastMode ? 0 : 4}`, `BloomEffect levels={fastMode ? 4 : 6}`, skip `fx.lens.pre` under `fastMode` (avoids WebGL2 `depthTexture` feedback loop), and disable the `LensBlur` `EffectPass` (`pass.enabled = false`) whenever `cInf < 0.25`. Always dispose `fx.ink`, `fx.lens`, and `world` on unmount.
+- **`ink.ts`**: RGBA8 packed normals, exact `1/z` depth-jump math, 4-tap bilinear 3×3 tent, direct premultiplied blend into `inputBuffer` (`discard` on empty pixels), `1440px` internal height cap in `fastMode`.
+- **`lensblur.ts`**: Precomputed GLSL `const` Vogel disc tables, division-free `1/z` CoC math, skip `inputBuffer` fetches when `w <= 0`, adaptive fast-mode taps (`8/12/24` + `12` near).
+- **`cast.ts` & `paint.ts`**: Bounded LRU texture cache (`Pool`, 96 MB fast / 160 MB full) avoiding per-frame 21 MB Canvas2D re-uploads, `fastMode` tier cap (`1200×2000`), and `setFastTextures(fastMode)` halving `2048px`/cloud canvas init (~3–4× less VRAM per tab).
+- **`world.ts` & `shade.ts`**: Memoized `untone()`, `1024` shadow maps in `fastMode` (`4096` in full), cached static VBOs (chains/decks), and visibility culling for inactive isolated zones.
+

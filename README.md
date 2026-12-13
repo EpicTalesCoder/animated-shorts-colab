@@ -22,7 +22,8 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
 
 ### 1. Cài đặt / Kích hoạt plugin
 - **Tự động trong repo (Project-level):** Plugin đã nằm sẵn tại `.agents/plugins/animated-shorts-batch/` — khi mở repo này trong Antigravity, plugin được nhận diện tự động.
-- **Cài đặt toàn cục (Global install):** Sao chép thư mục plugin vào cấu hình Antigravity cá nhân để dùng cho mọi workspace:
+- **Tải bản đóng gói `.zip` từ GitHub Releases:** Tải trực tiếp [`animated-shorts-batch-plugin.zip`](https://github.com/EpicTalesCoder/animated-shorts-colab/releases/latest/download/animated-shorts-batch-plugin.zip) và giải nén vào `~/.gemini/config/plugins/` (global) hoặc `<project>/.agents/plugins/` (project-level).
+- **Cài đặt toàn cục từ repo đã clone (Global install):** Sao chép thư mục plugin vào cấu hình Antigravity cá nhân để dùng cho mọi workspace:
   ```bash
   mkdir -p ~/.gemini/config/plugins
   cp -r .agents/plugins/animated-shorts-batch ~/.gemini/config/plugins/animated-shorts-batch

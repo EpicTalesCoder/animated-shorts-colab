@@ -1,6 +1,6 @@
 # Animated Shorts Batch — Style & Production Rules
 
-Every short produced with this plugin MUST preserve the exact visual, audio, timing, and QA standards of `SEIntroShort` and `OversleepShort`.
+Every short produced with this plugin MUST preserve the exact visual, audio, timing, performance, and QA standards of `SEIntroShort`, `OversleepShort`, and `LateSleepShort`.
 
 ## 1. Visual Style & Rendering Stack
 - **2D Bean-Head Characters (`toon.ts`, `cast.ts`)**:
@@ -8,10 +8,10 @@ Every short produced with this plugin MUST preserve the exact visual, audio, tim
   - No blush, no eye catchlights; use deadpan lidded eyes and `FACE` presets (`Expr`) from `toon.ts`.
   - Render characters as yaw-only billboards on layer `NOINK` shaded by `cardShade()` (`Actor`), with soft multiply ground contact blobs (`fxContact` + `fxShadow` tail during `day` lighting).
 - **Painted 3D Toon World (`build.ts`, `paint.ts`, `world.ts`, `shade.ts`, `ink.ts`, `lensblur.ts`, `grade.ts`)**:
-  - Use `twoTone()` world materials, `InkPass` world outline pass, `LensBlur` thin-lens DOF (`dofAt`), emissive-only `BloomEffect` (`luminanceThreshold: 1.0`), `ToneMappingMode.NEUTRAL`, and `GradeEffect` (`day` or `golden` presets).
-  - Keep `fx.ink.dispose()` cleanup inside `useEffect` in `Bridge.tsx` to avoid WebGL context exhaustion during batch renders.
+  - Use `twoTone()` world materials, `InkPass` world outline pass, `LensBlur` thin-lens DOF (`dofAt`), emissive-only `BloomEffect` (`luminanceThreshold: 1.0`), `ToneMappingMode.NEUTRAL`, and `GradeEffect` (`day`, `golden`, or `night` presets).
+  - Preserve Turbo `fastMode` invariants from `_template/`: keep `fastMode?: boolean` prop, `dpr={[0.25, 2]}`, `LensBlur` pass auto-disabled when `cInf < 0.25`, skip `fx.lens.pre` under `fastMode=true` (`multisampling={0}`), bounded LRU `Pool` cache, `setFastTextures(fastMode)`, and proper `fx.ink`/`fx.lens`/`world` `dispose()` cleanup inside `useEffect` in `Bridge.tsx`.
 - **ZERO Readable Text in 3D Textures/Props + Vietnamese Karaoke Subtitles Overlay**:
-  - **3D textures, props, screens, plaques, and 2D effect cards MUST still have zero readable text or numbers** — communicate world/prop meaning strictly with pure graphical icons (`crateIconTex`, `monitorTex`, `projectorErrorTex`, `pillarIconTex`, `alarmFaceTex`, `calendarIconTex`, `fxZzz`, `fxAlertSign`, `fxCheck`, `fxBug`).
+  - **3D textures, props, screens, plaques, and 2D effect cards MUST still have zero readable text or numbers** — communicate world/prop meaning strictly with pure graphical icons (`crateIconTex`, `monitorTex`, `monitorScrollTex`, `projectorErrorTex`, `pillarIconTex`, `alarmFaceTex`, `calendarIconTex`, `fxZzz`, `fxAlertSign`, `fxCheck`, `fxBug`).
   - **Vietnamese karaoke subtitles** are rendered cleanly on top via `remotion/src/shared/Subtitles.tsx`, driven by each composition's `words.json` (`subtitles: true` by default in `Root.tsx`, toggleable off via `--props='{"subtitles":false}'` on CLI or `SUBTITLES = False` in Colab Cell 2).
 
 ## 2. Vietnamese Voice & Audio Pipeline
@@ -28,11 +28,12 @@ Every short produced with this plugin MUST preserve the exact visual, audio, tim
 - **Readability Trap Checks**:
   - Never block the camera-to-subject sight line (`inTheWay()` in `build.ts`).
   - Keep railings, balconies, and furniture <= 0.75 m when behind/in front of standing characters so edges cross legs, never chests or faces.
+  - Keep primary character faces above the lower-third subtitle safe zone (`bottom: 13%`).
   - Put `NOINK` on unlit decals, screens, icons, sky, clouds, and `Actor`/`Fx` cards so world ink does not outline flat textures.
-  - Separate isolated sets (e.g., Launchpad at `(-220, D0, -220)`) far outside main plaza sight lines.
+  - Separate isolated sets (e.g., Launchpad at `(-220, D0, -220)`) far outside main plaza sight lines and hide inactive heavy groups (`visible = false`).
 
-## 4. Batch Workflow & Colab Rendering
+## 4. Batch Workflow & Colab GPU Turbo Rendering
 - Scaffold new shorts via `new_short.py --id <CompId> --slug <slug> --repo <path>` (clones `remotion/src/videos/_template/`, registers `<Composition id="<CompId>" defaultProps={{ fastMode: false, subtitles: true }} ...>` in `remotion/src/Root.tsx`, copies `videos/<CompId>/voice/words.json` into `remotion/src/videos/<slug>/words.json` if present, and creates `videos/<CompId>/`).
 - Always verify `cd remotion && npx tsc --noEmit` (0 errors) and render keyframe stills via `node scripts/bridge-stills.mjs --comp <CompId> ...` before pushing.
 - Never commit `node_modules/`, `out/`, `stem_*.wav`, or temporary render files.
-- Batch-render all compositions on Google Colab GPU via `render_colab.ipynb` (`COMPOSITION = "ALL"` or comma-separated list, `SUBTITLES = True` checkbox in Cell 2, `.srt` export to `out/<CompId>/subtitles.srt` bundled into `batch_finals.zip`) and validate `qa/report.md` + `qa/sheet_*.jpg` from `short_qa.py`.
+- Batch-render all compositions on Google Colab L4/T4 GPU via `render_colab.ipynb` (`COMPOSITION = "ALL"` or comma-separated list, `CONCURRENCY = "auto"`, `FAST_MODE = True`, `SUBTITLES = True`, `IMAGE_FORMAT = "jpeg"`, `ENCODER = "auto"` for `h264_nvenc`, `.srt` export to `out/<CompId>/subtitles.srt` bundled into `batch_finals.zip`) and validate `qa/report.md` + `qa/sheet_*.jpg` from `short_qa.py`.

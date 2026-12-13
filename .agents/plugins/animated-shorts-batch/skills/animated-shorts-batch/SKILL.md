@@ -2,16 +2,17 @@
 name: animated-shorts-batch
 description: >-
   Use this skill when the user wants to batch-produce vertical 3D+2D animated Vietnamese shorts
-  reusing the se_intro/oversleep assets, vi-VN-NamMinhNeural edge-tts voiceover, procedural
-  music/SFX mixing, Remotion scene scaffolding, and Google Colab GPU batch rendering.
+  reusing the se_intro/oversleep/late_sleep assets, vi-VN-NamMinhNeural edge-tts voiceover,
+  Vietnamese karaoke subtitles + SRT export, procedural music/SFX mixing, Remotion scene
+  scaffolding, and Google Colab L4/T4 GPU + NVENC Turbo batch rendering.
 ---
 
 # Animated Shorts Batch Production Runbook
 
-Produce $N$ vertical 1080x1920 (2K export 1440x2560, 30 fps) animated Vietnamese shorts in batch by reusing the 3D toon sets, 2D bean-head cast, voice synthesis, and procedural audio mixer.
+Produce $N$ vertical 1080x1920 (2K export 1440x2560, 30 fps) animated Vietnamese shorts in batch by reusing the 3D toon sets, 2D bean-head cast, Vietnamese karaoke subtitles, voice synthesis, and procedural audio mixer.
 
 Before editing scenes or writing manifests, consult:
-- [REUSABLE_MODELS.md](./references/REUSABLE_MODELS.md) — catalog of 2D outfits, 30 facial expressions, 2D effect cards, 3D sets/props, textures, and `day`/`golden` lighting.
+- [REUSABLE_MODELS.md](./references/REUSABLE_MODELS.md) — catalog of 2D outfits, 30 facial expressions, 2D effect cards, 3D sets/props (`se_intro`, `oversleep`, `late_sleep`), `day`/`golden`/`night` lighting, `Subtitles.tsx`, and Turbo `fastMode` invariants.
 - [VOICE_AUDIO_GUIDE.md](./references/VOICE_AUDIO_GUIDE.md) — `vi-VN-NamMinhNeural` setup, phonetic dictionary, `words.json` extraction, and `-15.0 LUFS` / `-1.2 dBTP` mix pipeline.
 - [batch_example.json](./examples/batch_example.json) — 3-video Vietnamese batch manifest schema.
 
@@ -91,10 +92,12 @@ python3 skills/animated-shorts-batch/scripts/batch_audio.py \
 ## Step 6: Push to GitHub & Batch-Render on Google Colab
 
 1. Check `git status` (ensure zero `node_modules/`, `out/`, `stem_*.wav`, or temp files are tracked), then commit and push to GitHub.
-2. Open `render_colab.ipynb` in Google Colab with **L4 GPU** (recommended) or **T4 GPU**.
-3. Run **Cell 1** (hardware setup, NVIDIA GL/EGL/Vulkan unlock, Vietnamese fonts `fonts-noto-core` / `fonts-dejavu-core`, Chrome, FFmpeg, `npm ci`).
-4. In **Cell 2**, set `COMPOSITION = "ALL"` (auto-discovers all compositions in `remotion/src/Root.tsx` that have a matching `videos/<CompId>/` folder) or a comma-separated list like `"CoffeeBugShort,GitForcePushShort"`, set `SCALE = "1.0"` (1080×1920) or `"1.333333"` (1440×2560 2K), and toggle `SUBTITLES = True` (on by default; uncheck to pass `"subtitles": false`).
-5. Run **Cell 3** (WebGL GPU probe + Auto-Concurrency benchmark + batch render `out/<CompId>/video.mp4`), **Cell 4** (audio mux → `out/<CompId>/final.mp4`, `.srt` export → `out/<CompId>/subtitles.srt`, and `short_qa.py` → `out/<CompId>/qa/`), and **Cell 5** (download `out/batch_finals.zip` containing `<CompId>_final.mp4` + `<CompId>_subtitles.srt`, plus `out/batch_qa.zip`).
+2. Open `render_colab.ipynb` in Google Colab with **L4 GPU** (recommended: 22.5 GB VRAM / 53 GB RAM / 12 vCPU) or **T4 GPU**.
+3. Run **Cell 1** (hardware profile banner, 3-tier NVIDIA GL/EGL/Vulkan unlock, Vietnamese fonts `fonts-noto-core` / `fonts-dejavu-core`, Node 22, Chrome, FFmpeg, `npm ci`).
+4. In **Cell 2**, configure:
+   - `COMPOSITION = "ALL"` (auto-discovers all compositions in `remotion/src/Root.tsx` that have a matching `videos/<CompId>/` folder) or a comma-separated list like `"CoffeeBugShort,GitForcePushShort"`.
+   - `SCALE = "1.0"` (1080×1920) or `"1.333333"` (1440×2560 2K), `GL_BACKEND = "auto"`, `CONCURRENCY = "auto"`, `FAST_MODE = True`, `SUBTITLES = True`, `IMAGE_FORMAT = "jpeg"`, `ENCODER = "auto"` (`h264_nvenc` -> `x264-veryfast`).
+5. Run **Cell 3** (1-time bundle, `<3s` `UNMASKED_RENDERER_WEBGL` real-GPU probe, 16-frame hardware-scaled concurrency benchmark, and Turbo batch render `out/<CompId>/video.mp4`), **Cell 4** (instant `-c:v copy` audio mux → `out/<CompId>/final.mp4`, `.srt` export → `out/<CompId>/subtitles.srt`, and `short_qa.py` → `out/<CompId>/qa/`), and **Cell 5** (download `out/batch_finals.zip` containing `<CompId>_final.mp4` + `<CompId>_subtitles.srt`, plus `out/batch_qa.zip`).
 
 ## Step 7: QA Sheets Validation
 
