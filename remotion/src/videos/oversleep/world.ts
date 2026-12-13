@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { Batch, boxGeo, V, lam, buildTown, Kit, Ray } from "./build";
 import {
-  planksHD, beamHD, cobbleHD, grassHD, cloudHD, woodDeskHD, streetHD,
+  setFastTextures, planksHD, beamHD, cobbleHD, grassHD, cloudHD, woodDeskHD, streetHD,
   alarmFaceTex, calendarIconTex, rugHD, blanketQuiltHD, bedroomWallHD, paintingTex, facadeHD, roofHD,
 } from "./paint";
 import { LIGHTS, LOOK, LightPreset } from "./lights";
@@ -82,7 +82,8 @@ type ClockRig = {
 
 export class World {
   root = new THREE.Group();
-  private pool = new Pool();
+  private fastMode: boolean;
+  private pool: Pool;
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
   private hemi: THREE.HemisphereLight;
@@ -92,6 +93,7 @@ export class World {
   private fog = new THREE.Fog("#bccbec", 25, 420);
   private sunDisc: THREE.Sprite;
   private sunHalo: THREE.Sprite;
+  private sunFwdCache = new Map<number, [number, number]>();
   private clouds: THREE.Mesh[] = [];
   private cloudMaps: Record<"day" | "golden", THREE.Texture[]>;
 
@@ -107,7 +109,10 @@ export class World {
   private v = new THREE.Vector3();
   private sph = new THREE.Sphere();
 
-  constructor(kit: Kit) {
+  constructor(kit: Kit, fastMode = false) {
+    this.fastMode = fastMode;
+    setFastTextures(fastMode);
+    this.pool = new Pool(fastMode);
     const R = this.root;
 
     // ---- sky + lights ----
@@ -141,7 +146,8 @@ export class World {
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    const sMap = fastMode ? 1024 : 4096;
+    this.sun.shadow.mapSize.set(sMap, sMap);
     R.add(this.hemi, this.sun, this.sun.target);
 
     this.cloudMaps = {
@@ -405,12 +411,18 @@ export class World {
 
   /** camera-relative sun direction */
   private shotSun(id: number, s: ShotDef, L: LightPreset, sunMix: number) {
-    let fx = 0, fz = 0;
-    for (let f = s.a; f < s.b; f += 4) {
-      const c = camAt(id, f), x = c.look[0] - c.pos[0], z = c.look[2] - c.pos[2], n = Math.hypot(x, z) || 1;
-      fx += x / n; fz += z / n;
+    let fwd = this.sunFwdCache.get(id);
+    if (!fwd) {
+      let fx = 0, fz = 0;
+      for (let f = s.a; f < s.b; f += 4) {
+        const c = camAt(id, f), x = c.look[0] - c.pos[0], z = c.look[2] - c.pos[2], n = Math.hypot(x, z) || 1;
+        fx += x / n; fz += z / n;
+      }
+      const n = Math.hypot(fx, fz) || 1;
+      fwd = [fx / n, fz / n];
+      this.sunFwdCache.set(id, fwd);
     }
-    const n = Math.hypot(fx, fz) || 1; fx /= n; fz /= n;
+    const [fx, fz] = fwd;
     let azDeg = s.sunAz ?? L.az;
     let elDeg = s.sunEl ?? L.el;
     if (id === 2) {
@@ -421,6 +433,8 @@ export class World {
     const hx = fx * Math.cos(az) - fz * Math.sin(az), hz = fz * Math.cos(az) + fx * Math.sin(az);
     return new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
   }
+
+  dispose() { this.pool.dispose(); }
 
   private actor(i: number) { while (this.actors.length <= i) this.actors.push(new Actor(this.root)); return this.actors[i]; }
   private fx(i: number) { while (this.fxs.length <= i) this.fxs.push(new Fx(this.root)); return this.fxs[i]; }
@@ -564,7 +578,7 @@ export class World {
 
     // ---- cast + 2D effects ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = stage(id, t, { pos: cam.position, right, sun: sunDir });
+    const st = stage(id, t, { pos: cam.position, right, sun: sunDir, fastMode: this.fastMode });
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     let ai = 0;
     const used: Actor[] = [];

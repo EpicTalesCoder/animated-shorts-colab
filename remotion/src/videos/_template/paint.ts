@@ -6,18 +6,27 @@ export const rng = (seed: number) => {
   let s = (seed * 9301 + 49297) % 233280 || 1;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 };
+let FAST_TEX = false;
+/** Toggle fast texture generation (caps 2048px/cloudHD maps to 0.5x and anisotropy to 4 for ~3-4x lower VRAM & startup). */
+export const setFastTextures = (v: boolean) => { FAST_TEX = v; };
 const cache = new Map<string, THREE.CanvasTexture>();
 export const ctex = (key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, r: () => number) => void) => {
-  let t = cache.get(key);
+  const ckey = FAST_TEX ? "F:" + key : key;
+  let t = cache.get(ckey);
   if (!t) {
+    const down = FAST_TEX && (w >= 2048 || h >= 2048 || key.startsWith("cloudHD_"));
+    const cw = down ? Math.max(1, Math.round(w * 0.5)) : w;
+    const ch = down ? Math.max(1, Math.round(h * 0.5)) : h;
     const cv = document.createElement("canvas");
-    cv.width = w; cv.height = h;
-    draw(cv.getContext("2d")!, rng(key.length * 131 + key.charCodeAt(0)));
+    cv.width = cw; cv.height = ch;
+    const g = cv.getContext("2d")!;
+    if (down) g.scale(cw / w, ch / h);
+    draw(g, rng(key.length * 131 + key.charCodeAt(0)));
     t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
+    t.anisotropy = FAST_TEX ? 4 : 8;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    cache.set(key, t);
+    cache.set(ckey, t);
   }
   return t;
 };
@@ -523,7 +532,7 @@ export const grassHD = () => ctex("grassHD", 1024, 1024, (g, r) => {
  *  white trim with a thin dark line (no heavy ink), mid-tone blue-violet glass (never near-black), two diagonal
  *  glints, curtains in about a third, louvred shutters. Same options object as facade(). */
 export const facadeHD = (key: string, wm: number, hm: number, o: { wall: string; shutter: string; door?: boolean; timber?: boolean; brick?: boolean }) => {
-  const PX = Math.min(72, 2048 / Math.max(wm, hm)); // 72 px/m: half the GPU memory of 96 (textures.md 4)
+  const PX = Math.min(FAST_TEX ? 48 : 72, (FAST_TEX ? 1024 : 2048) / Math.max(wm, hm)); // 48 px/m in fastMode (~2.25x lower VRAM)
   const W = Math.round(wm * PX), H = Math.round(hm * PX), m = (v: number) => v * PX;
   return ctex("facHD" + key, W, H, (g, r) => {
     if (o.brick) { // real-size bricks 0.25 x 0.085 m with light mortar (ref brick #cf5e30 / mortar #f6d9b1)

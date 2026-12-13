@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { Batch, Strand, boxGeo, V, lam, buildTown, flagTex, Kit, Ray, kitClone } from "./build";
 import {
-  planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
+  setFastTextures, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
   woodDeskHD, monitorTex, monitorScrollTex, alarmFaceTex, rugHD, blanketQuiltHD, bedroomWallHD, paintingTex,
 } from "./paint";
 import { LIGHTS, LOOK, LightPreset, WorldLook } from "./lights";
@@ -99,7 +99,8 @@ type ClockRig = {
 
 export class World {
   root = new THREE.Group();
-  private pool = new Pool();
+  private fastMode: boolean;
+  private pool: Pool;
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
   private hemi: THREE.HemisphereLight;
@@ -110,6 +111,7 @@ export class World {
   private WU: Record<string, THREE.IUniform>;
   private sunDisc: THREE.Sprite;
   private sunHalo: THREE.Sprite;
+  private sunFwdCache = new Map<number, [number, number]>();
   private clouds: THREE.Mesh[] = [];
   private cloudMaps: Record<"day" | "golden" | "night", THREE.Texture[]>;
   private fgs: { o: THREE.Object3D; a: number; b: number }[] = [];
@@ -122,7 +124,8 @@ export class World {
   private mug3Grp = new THREE.Group();
   private nightStars: THREE.Mesh[] = [];
 
-  // Campus bridge meshes (background depth behind Shot 3 plaza)
+  // Campus bridge meshes (background depth behind Shot 3 plaza; hidden in bedroom Shots 1, 2, 5!)
+  private bridgeGrp = new THREE.Group();
   private deckTop: THREE.BufferGeometry;
   private deckSide: THREE.BufferGeometry;
   private posts: THREE.InstancedMesh;
@@ -138,7 +141,10 @@ export class World {
   private v = new THREE.Vector3();
   private sph = new THREE.Sphere();
 
-  constructor(kit: Kit) {
+  constructor(kit: Kit, fastMode = false) {
+    this.fastMode = fastMode;
+    setFastTextures(fastMode);
+    this.pool = new Pool(fastMode);
     const R = this.root;
 
     // ---- sky + lights ----
@@ -179,7 +185,8 @@ export class World {
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    const sMap = fastMode ? 1024 : 4096;
+    this.sun.shadow.mapSize.set(sMap, sMap);
     R.add(this.hemi, this.sun, this.sun.target);
 
     this.cloudMaps = {
@@ -403,8 +410,9 @@ export class World {
     R.add(this.mug3Grp);
 
     // ---- River water (between x = -52..900 so Zone 1 Bedroom at BX=-80 sits on grass) ----
+    const aniso = fastMode ? 4 : 16;
     const wNear = waterNear(), wFar = waterFar();
-    for (const t of [wNear, wFar]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; t.needsUpdate = true; }
+    for (const t of [wNear, wFar]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = aniso; t.needsUpdate = true; }
     this.WU = {
       wNearC: { value: new THREE.Color() }, wMidC: { value: new THREE.Color() }, wFarC: { value: new THREE.Color() },
       wCrest: { value: new THREE.Color() }, wTrough: { value: new THREE.Color() }, wGlint: { value: new THREE.Color() },
@@ -427,7 +435,9 @@ export class World {
     wm.receiveShadow = true;
     R.add(wm);
 
-    // ---- Suspension Bridge (background depth for Shot 3) ----
+    // ---- Suspension Bridge (background depth for Shot 3; grouped in bridgeGrp so bedroom Shots 1/2/5 cull all 100k verts) ----
+    const BG = this.bridgeGrp;
+    R.add(BG);
     this.deckTop = new THREE.BufferGeometry();
     this.deckTop.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NZ * 2 * 3), 3));
     this.deckTop.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(NZ * 2 * 3), 3));
@@ -448,14 +458,14 @@ export class World {
     this.deckSide.setIndex(si);
     const deckTopM = new THREE.Mesh(this.deckTop, floorM);
     const deckSideM = new THREE.Mesh(this.deckSide, trimM);
-    for (const m of [deckTopM, deckSideM]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; R.add(m); }
+    for (const m of [deckTopM, deckSideM]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; BG.add(m); }
 
     const inst = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => {
       const im = new THREE.InstancedMesh(g, m, n);
       im.castShadow = true;
       im.receiveShadow = true;
       im.frustumCulled = false;
-      R.add(im);
+      BG.add(im);
       return im;
     };
     this.posts = inst(new THREE.BoxGeometry(0.11, 0.74, 0.11).translate(0, 0.37, 0), trimM, POSTS.length * 2);
@@ -463,9 +473,9 @@ export class World {
     const chainM = twoTone(lam("chainHD", () => ({ map: chainHD(), side: THREE.DoubleSide })) as THREE.MeshLambertMaterial, 0.15);
     chainM.color.set("#8c847c");
     this.hangers = inst(new THREE.CylinderGeometry(0.035, 0.035, 1, 5).translate(0, 0.5, 0), ironM, HANG.length * 2);
-    for (const [w, h] of [[0.09, 0.09], [0.06, 0.06], [0.09, 0.09], [0.06, 0.06]]) { const s = new Strand(NZ, w, h, trimM, 3); this.rails.push(s); R.add(s.mesh); }
-    for (let i = 0; i < 2; i++) { const s = new Strand(CZ.length, 0.14, 0.3, chainM, 2); this.chains.push(s); R.add(s.mesh); }
-    for (let i = 0; i < 4; i++) { const s = new Strand(18, 0.14, 0.3, chainM, 2); this.stays.push(s); R.add(s.mesh); }
+    for (const [w, h] of [[0.09, 0.09], [0.06, 0.06], [0.09, 0.09], [0.06, 0.06]]) { const s = new Strand(NZ, w, h, trimM, 3); this.rails.push(s); BG.add(s.mesh); }
+    for (let i = 0; i < 2; i++) { const s = new Strand(CZ.length, 0.14, 0.3, chainM, 2); this.chains.push(s); BG.add(s.mesh); }
+    for (let i = 0; i < 4; i++) { const s = new Strand(18, 0.14, 0.3, chainM, 2); this.stays.push(s); BG.add(s.mesh); }
     const flagM = lam("flagM", () => ({ map: flagTex(), side: THREE.DoubleSide }));
     for (const zc of [-27, 27]) {
       const f = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.0, 12, 1), flagM);
@@ -473,7 +483,7 @@ export class World {
       f.castShadow = true;
       f.frustumCulled = false;
       this.flags.push(f);
-      R.add(f);
+      BG.add(f);
     }
     this.buildStaticBridge();
 
@@ -627,13 +637,18 @@ export class World {
   }
 
   private shotSun(id: number, s: ShotDef, L: LightPreset, sunMix: number) {
-    let fx = 0, fz = 0;
-    for (let f = s.a; f < s.b; f += 4) {
-      const c = camAt(id, f), x = c.look[0] - c.pos[0], z = c.look[2] - c.pos[2], n = Math.hypot(x, z) || 1;
-      fx += x / n; fz += z / n;
+    let fwd = this.sunFwdCache.get(id);
+    if (!fwd) {
+      let fx = 0, fz = 0;
+      for (let f = s.a; f < s.b; f += 4) {
+        const c = camAt(id, f), x = c.look[0] - c.pos[0], z = c.look[2] - c.pos[2], n = Math.hypot(x, z) || 1;
+        fx += x / n; fz += z / n;
+      }
+      const n = Math.hypot(fx, fz) || 1;
+      fwd = [fx / n, fz / n];
+      this.sunFwdCache.set(id, fwd);
     }
-    const n = Math.hypot(fx, fz) || 1;
-    fx /= n; fz /= n;
+    const [fx, fz] = fwd;
     let azDeg = s.sunAz ?? L.az;
     let elDeg = s.sunEl ?? L.el;
     if (id === 2) {
@@ -645,12 +660,15 @@ export class World {
     return new THREE.Vector3(hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)).normalize();
   }
 
+  dispose() { this.pool.dispose(); }
+
   private actor(i: number) { while (this.actors.length <= i) this.actors.push(new Actor(this.root)); return this.actors[i]; }
   private fx(i: number) { while (this.fxs.length <= i) this.fxs.push(new Fx(this.root)); return this.fxs[i]; }
 
   update(id: number, f: number, cam: THREE.PerspectiveCamera, scene: THREE.Scene) {
     const t = f / FPS, s = SHOTS[id - 1];
     const smix = sunMixAt(id, t);
+    this.bridgeGrp.visible = id === 3 || id === 4;
 
     // 2-stage light interpolation for Shot 2 (night -> golden -> day), or direct night / day
     let LA: LightPreset, LB: LightPreset, KA: WorldLook, KB: WorldLook, lk: number;
@@ -799,7 +817,7 @@ export class World {
 
     // ---- cast + 2D effects ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = stage(id, t, { pos: cam.position, right, sun: sunDir });
+    const st = stage(id, t, { pos: cam.position, right, sun: sunDir, fastMode: this.fastMode });
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     let ai = 0;
     const used: Actor[] = [];

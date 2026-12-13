@@ -16,23 +16,36 @@ void fxBurst; void fxPuff; void fxStars; void fxCreak; void fxBug; void fxZap;
 void fxSparkle; void fxSmokePuff; void fxAlertSign; void fxCheck;
 void spectator; void userAvatar;
 
-// ---------------- canvas pool ----------------
-type Entry = { cv: HTMLCanvasElement; tex: THREE.CanvasTexture; w: number; h: number };
+// ---------------- canvas pool (bounded LRU texture cache) ----------------
+type Entry = { cv: HTMLCanvasElement; tex: THREE.CanvasTexture; w: number; h: number; noMip: boolean; bytes: number };
 export type Req = { key: string; w: number; h: number; k: number; draw: (p: Pen) => void; tex?: THREE.CanvasTexture };
-const makeEntry = (w: number, h: number): Entry => {
+const makeEntry = (w: number, h: number, fastMode = false, noMip = false): Entry => {
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return { cv, tex, w, h };
+  if (noMip) {
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.anisotropy = 1;
+  } else {
+    tex.anisotropy = fastMode ? 4 : 8;
+  }
+  return { cv, tex, w, h, noMip, bytes: w * h * 4 };
 };
 
 export class Pool {
-  private live = new Map<string, Entry>();
-  private free: Entry[] = [];
+  private cache = new Map<string, Entry>();
   private reqs: Req[] = [];
+  private bytes = 0;
+  private maxBytes: number;
+  private maxEntries = 140;
+  private fastMode: boolean;
+  constructor(fastMode = false) {
+    this.fastMode = fastMode;
+    this.maxBytes = fastMode ? 96 * 1024 * 1024 : 160 * 1024 * 1024;
+  }
   req(key: string, w: number, h: number, k: number, draw: (p: Pen) => void) {
     const r: Req = { key: `${w}x${h}|${key}`, w, h, k, draw };
     this.reqs.push(r);
@@ -45,29 +58,59 @@ export class Pool {
       if (l) l.push(r);
       else want.set(r.key, [r]);
     }
-    for (const [key, e] of this.live) {
-      if (!want.has(key)) {
-        this.live.delete(key);
-        this.free.push(e);
+    const misses: [string, Req[]][] = [];
+    for (const [key, rs] of want) {
+      const e = this.cache.get(key);
+      if (e) {
+        this.cache.delete(key);
+        this.cache.set(key, e);
+        for (const r of rs) r.tex = e.tex;
+      } else {
+        misses.push([key, rs]);
       }
     }
-    for (const [key, rs] of want) {
-      let e = this.live.get(key);
-      if (!e) {
-        const r = rs[0];
-        const i = this.free.findIndex((x) => x.w === r.w && x.h === r.h);
-        e = i >= 0 ? this.free.splice(i, 1)[0] : makeEntry(r.w, r.h);
-        const g = e.cv.getContext("2d")!;
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.clearRect(0, 0, e.w, e.h);
-        g.setTransform(r.k, 0, 0, r.k, 0, 0);
-        r.draw(new Pen(g));
-        e.tex.needsUpdate = true;
-        this.live.set(key, e);
+    for (const [key, rs] of misses) {
+      const r = rs[0];
+      const noMip = key.includes("|blob|");
+      const needBytes = r.w * r.h * 4;
+      let e: Entry | undefined;
+      if (this.bytes + needBytes > this.maxBytes || this.cache.size >= this.maxEntries) {
+        for (const [ok, oe] of this.cache) {
+          if (want.has(ok)) continue;
+          if (oe.w === r.w && oe.h === r.h && oe.noMip === noMip) {
+            this.cache.delete(ok);
+            this.bytes -= oe.bytes;
+            e = oe;
+            break;
+          }
+        }
+        if (!e) {
+          for (const [ok, oe] of this.cache) {
+            if (want.has(ok)) continue;
+            if (this.bytes + needBytes <= this.maxBytes && this.cache.size < this.maxEntries) break;
+            this.cache.delete(ok);
+            this.bytes -= oe.bytes;
+            oe.tex.dispose();
+          }
+        }
       }
-      for (const r of rs) r.tex = e.tex;
+      if (!e) e = makeEntry(r.w, r.h, this.fastMode, noMip);
+      const g = e.cv.getContext("2d")!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, e.w, e.h);
+      g.setTransform(r.k, 0, 0, r.k, 0, 0);
+      r.draw(new Pen(g));
+      e.tex.needsUpdate = true;
+      this.cache.set(key, e);
+      this.bytes += e.bytes;
+      for (const req of rs) req.tex = e.tex;
     }
     this.reqs = [];
+  }
+  dispose() {
+    for (const e of this.cache.values()) e.tex.dispose();
+    this.cache.clear();
+    this.bytes = 0;
   }
 }
 
@@ -192,15 +235,17 @@ export type FxPlace = {
   rot?: number;
   soft?: boolean;
 };
-export type CamInfo = { pos: THREE.Vector3; right: THREE.Vector3; sun?: THREE.Vector3 };
+export type CamInfo = { pos: THREE.Vector3; right: THREE.Vector3; sun?: THREE.Vector3; fastMode?: boolean };
 
 export const hh = (i: number, s = 0) => {
   const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
 export const q = (v: number, n = 120) => Math.round(v * n) / n;
-const tier = (d: number): [number, number, number] =>
-  d < 3.2 ? [1800, 3000, 3.0] : d < 6.5 ? [1080, 1800, 1.8] : d < 16 ? [480, 800, 0.8] : [240, 400, 0.4];
+const tier = (d: number, fast = false): [number, number, number] =>
+  fast
+    ? (d < 3.2 ? [1200, 2000, 2.0] : d < 6.5 ? [720, 1200, 1.2] : d < 16 ? [420, 700, 0.7] : [240, 400, 0.4])
+    : (d < 3.2 ? [1800, 3000, 3.0] : d < 6.5 ? [1080, 1800, 1.8] : d < 16 ? [480, 800, 0.8] : [240, 400, 0.4]);
 
 // ---------------- light ----------------
 const SUN = new THREE.Vector3(0.5, 0.75, -0.4).normalize();
@@ -281,7 +326,7 @@ export const person = (
   scale = 1,
 ): Place => {
   const d = cam.pos.distanceTo(tmp.set(x, y + 1.2, z)) / scale;
-  const [w, h, k] = tier(d);
+  const [w, h, k] = tier(d, !!cam.fastMode);
   const mirror = view.side && view.mirror;
   const light = light2D(cam, mirror);
   const seed = ((who.i * 5 + 3) % 7) + 1;

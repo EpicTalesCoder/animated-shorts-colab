@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { Batch, Strand, boxGeo, V, lam, buildTown, flagTex, Kit, Ray, kitClone } from "./build";
 import {
-  beam, bed, rep, ctex, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
+  beam, bed, rep, ctex, setFastTextures, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
   rocketBodyHD, woodDeskHD, monitorTex, projectorErrorTex,
 } from "./paint";
 import { LIGHTS, LOOK, LightPreset } from "./lights";
@@ -102,7 +102,8 @@ type Mats = Record<string, THREE.Material>;
 
 export class World {
   root = new THREE.Group();
-  private pool = new Pool();
+  private fastMode: boolean;
+  private pool: Pool;
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
   private hemi: THREE.HemisphereLight;
@@ -131,6 +132,7 @@ export class World {
   private stays: Strand[] = [];
   private flags: THREE.Mesh[] = [];
   private clouds: THREE.Mesh[] = [];
+  private lastBridgeKey = "";
 
   // Reusable set groups (toggleable per shot)
   private rocketGrp = new THREE.Group();
@@ -144,7 +146,10 @@ export class World {
   private v = new THREE.Vector3();
   private sph = new THREE.Sphere();
 
-  constructor(kit: Kit) {
+  constructor(kit: Kit, fastMode = false) {
+    this.fastMode = fastMode;
+    setFastTextures(fastMode);
+    this.pool = new Pool(fastMode);
     const R = this.root;
     const M: Mats = {};
 
@@ -202,7 +207,8 @@ export class World {
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    const sMap = fastMode ? 1024 : 4096;
+    this.sun.shadow.mapSize.set(sMap, sMap);
     this.fill = new THREE.DirectionalLight("#9fb8ff", 0.35);
     R.add(this.hemi, this.sun, this.sun.target, this.fill, this.fill.target);
 
@@ -287,11 +293,12 @@ export class World {
     buildTown(R, kit, sightLines());
 
     // ---- river water ----
+    const aniso = fastMode ? 4 : 16;
     const wNear = waterNear();
     const wFar = waterFar();
     for (const t of [wNear, wFar]) {
       t.colorSpace = THREE.NoColorSpace;
-      t.anisotropy = 16;
+      t.anisotropy = aniso;
       t.needsUpdate = true;
     }
     this.WU = {
@@ -363,7 +370,7 @@ export class World {
     const sideM = lam("deckSide", () => ({ map: beamHD() }));
     for (const mm of [deckM, sideM]) {
       if (mm.map) {
-        mm.map.anisotropy = 16;
+        mm.map.anisotropy = aniso;
         mm.map.needsUpdate = true;
       }
     }
@@ -645,7 +652,7 @@ export class World {
 
     // ---- cast + 2D effects ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = stage(id, t, b, { pos: cam.position, right });
+    const st = stage(id, t, b, { pos: cam.position, right, fastMode: this.fastMode });
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
 
     let ai = 0;
@@ -690,71 +697,77 @@ export class World {
     return focus;
   }
 
+  dispose() { this.pool.dispose(); }
+
   private poseBridge(t: number, b: BridgeState) {
     const dropK = b.drop;
-    const dy = ZS.map((z) => D0 + b.bounce * shapeZ(z) - dropK * 5.4 * dropW(z));
-    const top = this.deckTop.attributes.position.array as Float32Array;
-    const tn = this.deckTop.attributes.normal.array as Float32Array;
-    const side = this.deckSide.attributes.position.array as Float32Array;
+    const bridgeKey = `${b.bounce.toFixed(4)}|${dropK.toFixed(4)}`;
+    if (bridgeKey !== this.lastBridgeKey) {
+      this.lastBridgeKey = bridgeKey;
+      const dy = ZS.map((z) => D0 + b.bounce * shapeZ(z) - dropK * 5.4 * dropW(z));
+      const top = this.deckTop.attributes.position.array as Float32Array;
+      const tn = this.deckTop.attributes.normal.array as Float32Array;
+      const side = this.deckSide.attributes.position.array as Float32Array;
 
-    for (let j = 0; j < NZ; j++) {
-      const z = ZS[j];
-      const y = dy[j];
-      const slope =
-        (dy[Math.min(NZ - 1, j + 1)] - dy[Math.max(0, j - 1)]) /
-        ((Math.min(NZ - 1, j + 1) - Math.max(0, j - 1)) * 0.5);
-      const nl = Math.hypot(1, slope);
-      top.set([-2.5, y, z, 2.5, y, z], j * 6);
-      tn.set([0, 1 / nl, -slope / nl, 0, 1 / nl, -slope / nl], j * 6);
-      side.set([-2.5, y, z, -2.5, y - 0.45, z, 2.5, y, z, 2.5, y - 0.45, z, -2.5, y - 0.45, z, 2.5, y - 0.45, z], j * 18);
-    }
-    this.deckTop.attributes.position.needsUpdate = true;
-    this.deckTop.attributes.normal.needsUpdate = true;
-    this.deckSide.attributes.position.needsUpdate = true;
-
-    const q = new THREE.Quaternion();
-    const one = V(1, 1, 1);
-    const pos = V(0, 0, 0);
-    POSTS.forEach((z, k) => {
-      const y = dy[Math.min(NZ - 1, Math.max(0, Math.round((z + 30) / 0.5)))];
-      for (const [i, x] of [[0, -2.42], [1, 2.42]] as const) {
-        this.posts.setMatrixAt(k * 2 + i, this.m4.compose(pos.set(x, y, z), q, one));
+      for (let j = 0; j < NZ; j++) {
+        const z = ZS[j];
+        const y = dy[j];
+        const slope =
+          (dy[Math.min(NZ - 1, j + 1)] - dy[Math.max(0, j - 1)]) /
+          ((Math.min(NZ - 1, j + 1) - Math.max(0, j - 1)) * 0.5);
+        const nl = Math.hypot(1, slope);
+        top.set([-2.5, y, z, 2.5, y, z], j * 6);
+        tn.set([0, 1 / nl, -slope / nl, 0, 1 / nl, -slope / nl], j * 6);
+        side.set([-2.5, y, z, -2.5, y - 0.45, z, 2.5, y, z, 2.5, y - 0.45, z, -2.5, y - 0.45, z, 2.5, y - 0.45, z], j * 18);
       }
-      this.ribs.setMatrixAt(k, this.m4.compose(pos.set(0, y - 0.58, z), q, one));
-    });
-    this.posts.instanceMatrix.needsUpdate = true;
-    this.ribs.instanceMatrix.needsUpdate = true;
+      this.deckTop.attributes.position.needsUpdate = true;
+      this.deckTop.attributes.normal.needsUpdate = true;
+      this.deckSide.attributes.position.needsUpdate = true;
 
-    [[-2.42, 0.72], [-2.42, 0.38], [2.42, 0.72], [2.42, 0.38]].forEach(([x, h], i) =>
-      this.rails[i].set(ZS.map((z, j) => V(x, dy[j] + h, z))),
-    );
-
-    [-2.7, 2.7].forEach((x, i) =>
-      this.chains[i].set(
-        CZ.map((z) => V(x, catY(z) * (1 - dropK * dropW(z)) + (D0 - 5.2) * (dropK * dropW(z)), z)),
-      ),
-    );
-
-    const scl = V(1, 1, 1);
-    HANG.forEach((z, k) => {
-      const base = dy[Math.min(NZ - 1, Math.max(0, Math.round((z + 30) / 0.5)))];
-      const cy = catY(z) * (1 - dropK * dropW(z)) + (D0 - 5.2) * (dropK * dropW(z));
-      const up = Math.max(0.01, cy - base);
-      for (const [i, x] of [[0, -2.62], [1, 2.62]] as const) {
-        this.hangers.setMatrixAt(k * 2 + i, this.m4.compose(pos.set(x, base, z), q, scl.set(1, up, 1)));
-      }
-    });
-    this.hangers.instanceMatrix.needsUpdate = true;
-
-    const sag = (a: THREE.Vector3, e: THREE.Vector3, n: number, dip: number) =>
-      Array.from({ length: n }, (_, i) => {
-        const u = i / (n - 1);
-        return a.clone().lerp(e, u).add(V(0, -dip * 4 * u * (1 - u), 0));
+      const q = new THREE.Quaternion();
+      const one = V(1, 1, 1);
+      const pos = V(0, 0, 0);
+      POSTS.forEach((z, k) => {
+        const y = dy[Math.min(NZ - 1, Math.max(0, Math.round((z + 30) / 0.5)))];
+        for (const [i, x] of [[0, -2.42], [1, 2.42]] as const) {
+          this.posts.setMatrixAt(k * 2 + i, this.m4.compose(pos.set(x, y, z), q, one));
+        }
+        this.ribs.setMatrixAt(k, this.m4.compose(pos.set(0, y - 0.58, z), q, one));
       });
-    this.stays[0].set(sag(V(-2.7, TOP, -27), V(-2.7, D0 + 0.55, -37), 18, 0.4 + 2.8 * dropK));
-    this.stays[1].set(sag(V(2.7, TOP, -27), V(2.7, D0 + 0.55, -37), 18, 0.4 + 2.5 * dropK));
-    this.stays[2].set(sag(V(-2.7, TOP, 27), V(-2.7, D0 + 0.55, 37), 18, 0.4));
-    this.stays[3].set(sag(V(2.7, TOP, 27), V(2.7, D0 + 0.55, 37), 18, 0.4));
+      this.posts.instanceMatrix.needsUpdate = true;
+      this.ribs.instanceMatrix.needsUpdate = true;
+
+      [[-2.42, 0.72], [-2.42, 0.38], [2.42, 0.72], [2.42, 0.38]].forEach(([x, h], i) =>
+        this.rails[i].set(ZS.map((z, j) => V(x, dy[j] + h, z))),
+      );
+
+      [-2.7, 2.7].forEach((x, i) =>
+        this.chains[i].set(
+          CZ.map((z) => V(x, catY(z) * (1 - dropK * dropW(z)) + (D0 - 5.2) * (dropK * dropW(z)), z)),
+        ),
+      );
+
+      const scl = V(1, 1, 1);
+      HANG.forEach((z, k) => {
+        const base = dy[Math.min(NZ - 1, Math.max(0, Math.round((z + 30) / 0.5)))];
+        const cy = catY(z) * (1 - dropK * dropW(z)) + (D0 - 5.2) * (dropK * dropW(z));
+        const up = Math.max(0.01, cy - base);
+        for (const [i, x] of [[0, -2.62], [1, 2.62]] as const) {
+          this.hangers.setMatrixAt(k * 2 + i, this.m4.compose(pos.set(x, base, z), q, scl.set(1, up, 1)));
+        }
+      });
+      this.hangers.instanceMatrix.needsUpdate = true;
+
+      const sag = (a: THREE.Vector3, e: THREE.Vector3, n: number, dip: number) =>
+        Array.from({ length: n }, (_, i) => {
+          const u = i / (n - 1);
+          return a.clone().lerp(e, u).add(V(0, -dip * 4 * u * (1 - u), 0));
+        });
+      this.stays[0].set(sag(V(-2.7, TOP, -27), V(-2.7, D0 + 0.55, -37), 18, 0.4 + 2.8 * dropK));
+      this.stays[1].set(sag(V(2.7, TOP, -27), V(2.7, D0 + 0.55, -37), 18, 0.4 + 2.5 * dropK));
+      this.stays[2].set(sag(V(-2.7, TOP, 27), V(-2.7, D0 + 0.55, 37), 18, 0.4));
+      this.stays[3].set(sag(V(2.7, TOP, 27), V(2.7, D0 + 0.55, 37), 18, 0.4));
+    }
 
     for (const fl of this.flags) {
       const p = fl.geometry.attributes.position as THREE.BufferAttribute;

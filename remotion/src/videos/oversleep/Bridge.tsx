@@ -6,13 +6,13 @@
 // source; the grade is display-referred, so it comes after tone mapping. Every pixel-sized parameter is specified at
 // 1080x1920 and scaled with the output size, so stills at --scale 0.5 and the 1440x2560 final match.
 // Place changes crossfade by stacking a second canvas for the fade frames; the hook ends on a 4-frame white flash.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { AbsoluteFill, continueRender, delayRender, getInputProps, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import { EffectComposer } from "@react-three/postprocessing";
-import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "postprocessing";
+import { BlendFunction, BloomEffect, EffectComposer as EffectComposerImpl, ToneMappingEffect, ToneMappingMode } from "postprocessing";
 import { World, loadKit } from "./world";
 import { InkPass, noInkFallback } from "./ink";
 import { LensBlur, GrainEffect } from "./lensblur";
@@ -49,18 +49,21 @@ const useKit = () => {
 const Inner: React.FC<{ id: number; kit: Kit; fastMode?: boolean }> = ({ id, kit, fastMode = false }) => {
   const f = useCurrentFrame();
   const { camera, scene } = useThree();
-  const world = useMemo(() => new World(kit), [kit]);
+  const world = useMemo(() => new World(kit, fastMode), [kit, fastMode]);
   const target = useMemo(() => new THREE.Vector3(), []);
   const on = useMemo(toggles, []);
+  const composerRef = useRef<EffectComposerImpl | null>(null);
+  const lastChildCount = useRef(-1);
   const fx = useMemo(() => ({
-    ink: new InkPass(scene, camera as THREE.PerspectiveCamera),
+    ink: new InkPass(scene, camera as THREE.PerspectiveCamera, { fastMode }),
     lens: new LensBlur({ maxCoC: 24, nearScale: 1.2, fastMode }),
     bloom: makeBloom(fastMode),
     tone: new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }),
     grade: new GradeEffect(GRADES.day, GRADE_STRENGTH.day),
     grain: new GrainEffect({ amount: 0.025, cellPx: 1.5 }), // film grain, OFF by default (inputProps post.grain): the reference measures no grain and it quadruples the file size
   }), [camera, scene, fastMode]);
-  useEffect(() => () => { if (typeof fx.ink.dispose === "function") fx.ink.dispose(); }, [fx]);
+  useEffect(() => () => { world.dispose(); }, [world]);
+  useEffect(() => () => { fx.ink.dispose(); fx.lens.dispose(); }, [fx]);
   const post = useMemo(() => {
     const passes: React.ReactElement[] = [];
     if (on.ink) passes.push(<primitive key="ink" object={fx.ink} />);
@@ -70,17 +73,31 @@ const Inner: React.FC<{ id: number; kit: Kit; fastMode?: boolean }> = ({ id, kit
     passes.push(<primitive key="tone" object={fx.tone} />);
     if (on.grade) passes.push(<primitive key="grade" object={fx.grade} />);
     if (on.grain) passes.push(<primitive key="grain" object={fx.grain} />);
-    return <EffectComposer multisampling={fastMode ? 0 : 4}>{passes}</EffectComposer>;
+    return <EffectComposer ref={composerRef} multisampling={fastMode ? 0 : 4}>{passes}</EffectComposer>;
   }, [fx, on, fastMode]);
   const cam = camera as THREE.PerspectiveCamera;
   target.copy(world.update(id, f, cam, scene));
-  noInkFallback(world.root);
+  if (world.root.children.length !== lastChildCount.current) {
+    lastChildCount.current = world.root.children.length;
+    noInkFallback(world.root);
+  }
   // thin-lens focus: distance along the view axis to the shot's focus point (default: the camera's look target)
   const d = dofAt(f);
   cam.getWorldDirection(fwd);
   if (d.focus) fpt.set(...d.focus(f)); else fpt.copy(target);
   fx.lens.focus = Math.max(0.3, fpt.sub(cam.position).dot(fwd));
   fx.lens.cInf = d.cInf;
+  const lensActive = d.cInf >= 0.25;
+  const syncLensPasses = () => {
+    const comp = composerRef.current;
+    if (!comp) return;
+    for (const p of comp.passes) {
+      const effs = (p as unknown as { effects?: unknown[] }).effects;
+      if (effs && (effs.includes(fx.lens.pre) || effs.includes(fx.lens.main))) p.enabled = lensActive;
+    }
+  };
+  syncLensPasses();
+  useLayoutEffect(syncLensPasses, [fx, lensActive, post]);
   gradeFor(fx.grade, SHOTS[id - 1].light);
   fx.grain.seed = f; // deterministic per frame
   return (
@@ -91,11 +108,11 @@ const Inner: React.FC<{ id: number; kit: Kit; fastMode?: boolean }> = ({ id, kit
   );
 };
 
-/** test stills only: inputProps `{ post: { dpr: 0.5 } }` forces the WebGL buffer size (R3F clamps dpr to >= 1 by default) */
+/** test stills only: inputProps `{ post: { dpr: 0.5 } }` forces the WebGL buffer size; default [0.25, 2] honors --scale < 1 without supersampling */
 const dprOverride = () => (getInputProps() as { post?: { dpr?: number } }).post?.dpr;
 const ShotView: React.FC<{ id: number; kit: Kit; alpha: number; fastMode?: boolean }> = ({ id, kit, alpha, fastMode = false }) => (
   <AbsoluteFill style={{ opacity: alpha }}>
-    <ThreeCanvas width={1080} height={1920} {...(dprOverride() ? { dpr: dprOverride() } : {})} shadows gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
+    <ThreeCanvas width={1080} height={1920} dpr={dprOverride() ?? ([0.25, 2] as [number, number])} shadows={fastMode ? "percentage" : true} gl={{ antialias: false, stencil: false, powerPreference: "high-performance", toneMappingExposure: 1.0 }}
       camera={{ fov: 40, near: 0.2, far: 1500 }}>
       <Inner id={id} kit={kit} fastMode={fastMode} />
     </ThreeCanvas>

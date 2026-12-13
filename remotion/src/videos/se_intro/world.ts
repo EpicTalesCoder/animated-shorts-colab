@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { Batch, Strand, boxGeo, V, lam, buildTown, flagTex, Kit, Ray, kitClone, gearGeo } from "./build";
 import {
-  beam, bed, rep, ctex, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
+  beam, bed, rep, ctex, setFastTextures, planksHD, beamHD, stoneHD, cobbleHD, grassHD, chainHD, waterNear, waterFar, cloudHD,
   rocketBodyHD, woodDeskHD, serverRackHD, blueprintArchTex, crateIconTex, warningBlockTex, monitorTex,
   projectorErrorTex, whiteboardChaosTex, pillarIconTex,
 } from "./paint";
@@ -108,7 +108,8 @@ type BlockSpec = {
 
 export class World {
   root = new THREE.Group();
-  private pool = new Pool();
+  private fastMode: boolean;
+  private pool: Pool;
   private actors: Actor[] = [];
   private fxs: Fx[] = [];
   private hemi: THREE.HemisphereLight; private sun: THREE.DirectionalLight; private fill: THREE.DirectionalLight;
@@ -129,6 +130,9 @@ export class World {
   private tangledCables: Strand[] = [];
   private flags: THREE.Mesh[] = [];
   private clouds: THREE.Mesh[] = [];
+  private lastDeckKey = "";
+  private lastChainKey = "";
+  private lastTangleKey = "";
 
   // Zone A Rocket
   private rocketGrp = new THREE.Group();
@@ -166,7 +170,10 @@ export class World {
   private frustum = new THREE.Frustum();
   private m4 = new THREE.Matrix4(); private v = new THREE.Vector3(); private sph = new THREE.Sphere();
 
-  constructor(kit: Kit) {
+  constructor(kit: Kit, fastMode = false) {
+    this.fastMode = fastMode;
+    setFastTextures(fastMode);
+    this.pool = new Pool(fastMode);
     const R = this.root, M: Mats = {};
     // ---- sky + light ----
     this.skyMat = new THREE.ShaderMaterial({
@@ -197,7 +204,8 @@ export class World {
     this.hemi = new THREE.HemisphereLight("#cfe6ff", "#6c5c8c", 1.1);
     this.sun = new THREE.DirectionalLight("#fff0d6", 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    const sMap = fastMode ? 1024 : 4096;
+    this.sun.shadow.mapSize.set(sMap, sMap);
     this.fill = new THREE.DirectionalLight("#9fb8ff", 0.35);
     R.add(this.hemi, this.sun, this.sun.target, this.fill, this.fill.target);
     this.cloudMaps = { day: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.day.cloud)), golden: [0, 1, 2, 3].map((k) => cloudHD(k, LOOK.golden.cloud)) };
@@ -271,8 +279,9 @@ export class World {
     buildTown(R, kit, sightLines());
 
     // ---- river water ----
+    const aniso = fastMode ? 4 : 16;
     const wNear = waterNear(), wFar = waterFar();
-    for (const t of [wNear, wFar]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; t.needsUpdate = true; }
+    for (const t of [wNear, wFar]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = aniso; t.needsUpdate = true; }
     this.WU = {
       wNearC: { value: new THREE.Color() }, wMidC: { value: new THREE.Color() }, wFarC: { value: new THREE.Color() },
       wCrest: { value: new THREE.Color() }, wTrough: { value: new THREE.Color() }, wGlint: { value: new THREE.Color() },
@@ -315,7 +324,7 @@ export class World {
     this.deckSide.setAttribute("uv", new THREE.Float32BufferAttribute(su, 2));
     this.deckSide.setIndex(si);
     const deckM = lam("planksHD", () => ({ map: planksHD() })), sideM = lam("deckSide", () => ({ map: beamHD() }));
-    for (const mm of [deckM, sideM]) if (mm.map) { mm.map.anisotropy = 16; mm.map.needsUpdate = true; }
+    for (const mm of [deckM, sideM]) if (mm.map) { mm.map.anisotropy = aniso; mm.map.needsUpdate = true; }
     this.deckTopMesh = new THREE.Mesh(this.deckTop, deckM);
     this.deckSideMesh = new THREE.Mesh(this.deckSide, sideM);
     for (const mesh of [this.deckTopMesh, this.deckSideMesh]) { mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; R.add(mesh); }
@@ -678,6 +687,8 @@ export class World {
     return v;
   }
 
+  dispose() { this.pool.dispose(); }
+
   private actor(i: number) { while (this.actors.length <= i) this.actors.push(new Actor(this.root)); return this.actors[i]; }
   private fx(i: number) { while (this.fxs.length <= i) this.fxs.push(new Fx(this.root)); return this.fxs[i]; }
 
@@ -757,7 +768,7 @@ export class World {
 
     // ---- cast + 2D effects ----
     const right = V(0, 0, 0).setFromMatrixColumn(cam.matrixWorld, 0);
-    const st = stage(id, t, b, { pos: cam.position, right });
+    const st = stage(id, t, b, { pos: cam.position, right, fastMode: this.fastMode });
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     let ai = 0;
     const used: Actor[] = [];
@@ -828,23 +839,30 @@ export class World {
     const dropK = phase === "collapse" ? Math.max(b.drop, autoDrop) : 0;
     const sway = id === 6 ? 0.42 * Math.sin(t * 7.5) : id === 7 && dropK === 0 ? 0.52 * Math.sin(t * 9.0) : 0;
     const starterOnly = phase === "starter" || phase === "creep";
+    const inLaunchpad = id === 1;
 
-    // Starter stub vs full span deck (prevents vertical curtain wall in river)
-    this.starterDeck.visible = starterOnly;
-    this.deckTopMesh.visible = !starterOnly;
-    this.deckSideMesh.visible = !starterOnly;
-    this.posts.visible = !starterOnly;
-    this.ribs.visible = !starterOnly;
-    this.rails.forEach((r) => (r.mesh.visible = !starterOnly));
+    // Starter stub vs full span deck (prevents vertical curtain wall in river; hidden on Launchpad Shot 1)
+    this.starterDeck.visible = !inLaunchpad && starterOnly;
+    this.deckTopMesh.visible = !inLaunchpad && !starterOnly;
+    this.deckSideMesh.visible = !inLaunchpad && !starterOnly;
+    this.posts.visible = !inLaunchpad && !starterOnly;
+    this.ribs.visible = !inLaunchpad && !starterOnly;
+    this.rails.forEach((r) => (r.mesh.visible = !inLaunchpad && !starterOnly));
 
-    if (starterOnly) {
+    if (starterOnly && !inLaunchpad) {
       const sagAngle = id === 4 ? 0.025 * smooth((t - WORLD_CUES.crateDropsT[0]) / 1.5) : 0;
       this.starterDeck.rotation.set(sagAngle, 0, 0);
     }
 
-    // Full deck geometry (Shots 5-13)
-    const dy = ZS.map((z) => D0 + b.bounce * shapeZ(z) - dropK * 5.4 * dropW(z));
-    if (!starterOnly) {
+    // Full deck geometry (Shots 5-13) — only rebuild VBOs when (bounce, dropK, sway) actually changes!
+    const geomKey = `${b.bounce.toFixed(4)}|${dropK.toFixed(4)}|${sway.toFixed(4)}`;
+    const showChains = !inLaunchpad && (phase === "golden" || phase === "operational" || phase === "collapse");
+    const needDeck = !inLaunchpad && !starterOnly && geomKey !== this.lastDeckKey;
+    const needChains = showChains && geomKey !== this.lastChainKey;
+    const dy = needDeck || needChains ? ZS.map((z) => D0 + b.bounce * shapeZ(z) - dropK * 5.4 * dropW(z)) : null;
+
+    if (needDeck && dy) {
+      this.lastDeckKey = geomKey;
       const top = this.deckTop.attributes.position.array as Float32Array, tn = this.deckTop.attributes.normal.array as Float32Array;
       const side = this.deckSide.attributes.position.array as Float32Array;
       for (let j = 0; j < NZ; j++) {
@@ -870,12 +888,12 @@ export class World {
         this.rails[i].set(ZS.map((z, j) => V(x + sway * shapeZ(z), dy[j] + h, z))));
     }
 
-    // Suspension chains & stays (clean on Golden & Operational, sagging/snapped on Collapse)
-    const showChains = phase === "golden" || phase === "operational" || phase === "collapse";
+    // Suspension chains & stays (clean on Golden & Operational, sagging/snapped on Collapse) — skip 100k-vert rebuild when static!
     this.hangers.visible = showChains;
     this.chains.forEach((c) => (c.mesh.visible = showChains));
     this.stays.forEach((s) => (s.mesh.visible = showChains));
-    if (showChains) {
+    if (needChains && dy) {
+      this.lastChainKey = geomKey;
       const q = new THREE.Quaternion(), pos = V(0, 0, 0), scl = V(1, 1, 1);
       [-2.7, 2.7].forEach((x, i) =>
         this.chains[i].set(CZ.map((z) => V(x + sway * shapeZ(z), catY(z) * (1 - dropK * dropW(z)) + (D0 - 5.2) * (dropK * dropW(z)), z))));
@@ -895,11 +913,14 @@ export class World {
       this.stays[3].set(sag(V(2.7, TOP, 27), V(2.7, D0 + 0.55, 37), 18, 0.4));
     }
 
-    // Tangled chaos cables (Shots 5–9)
-    const showTangle = phase === "chaos" || phase === "collapse";
+    // Tangled chaos cables (Shots 5–9) — skip rebuild when static
+    const showTangle = !inLaunchpad && (phase === "chaos" || phase === "collapse");
+    const tangleKey = `${dropK.toFixed(4)}|${sway.toFixed(4)}`;
+    const needTangle = showTangle && tangleKey !== this.lastTangleKey;
+    if (needTangle) this.lastTangleKey = tangleKey;
     this.tangledCables.forEach((tc, idx) => {
       tc.mesh.visible = showTangle;
-      if (!showTangle) return;
+      if (!needTangle) return;
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i < 24; i++) {
         const u = i / 23, z = -25 + u * 46;
@@ -910,8 +931,10 @@ export class World {
       tc.set(pts);
     });
 
-    // Tower flags
+    // Tower flags (hidden in Launchpad Shot 1)
     for (const fl of this.flags) {
+      fl.visible = !inLaunchpad;
+      if (inLaunchpad) continue;
       const p = fl.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
         const u = (i % 13) / 12, y = i < 13 ? 0.5 : -0.5;
@@ -1002,8 +1025,11 @@ export class World {
       const pressed = t >= pressT && t < pressT + 0.45 ? smooth((t - pressT) / 0.1) : t >= pressT + 0.45 ? 0.6 : 0;
       this.podiumBtn.position.y = 1.06 - pressed * 0.05;
       const errMode = !greenMode && (id >= 8 || t >= WORLD_CUES.podiumPressT + 0.35);
-      this.laptopScreenMat.map = errMode ? this.laptopErrTex : this.laptopCodeTex;
-      this.laptopScreenMat.needsUpdate = true;
+      const nextMap = errMode ? this.laptopErrTex : this.laptopCodeTex;
+      if (this.laptopScreenMat.map !== nextMap) {
+        this.laptopScreenMat.map = nextMap;
+        this.laptopScreenMat.needsUpdate = true;
+      }
     }
 
     if (id === 13) {

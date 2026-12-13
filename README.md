@@ -1,8 +1,8 @@
-# Animated Shorts — Google Colab GPU Studio
+# Animated Shorts — Google Colab GPU/RAM/CPU Turbo Studio
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/EpicTalesCoder/animated-shorts-colab/blob/main/render_colab.ipynb)
 
-Kho lưu trữ đóng gói các video short dựng bằng **Remotion + React Three Fiber (Three.js)** cùng âm thanh master sẵn (`mix.wav`), plugin Antigravity **`animated-shorts-batch`** để sản xuất hàng loạt, và notebook **Google Colab GPU** để render hàng loạt + chạy kiểm tra QA tự động.
+Kho lưu trữ đóng gói các video short dựng bằng **Remotion + React Three Fiber (Three.js)** cùng âm thanh master sẵn (`mix.wav`), plugin Antigravity **`animated-shorts-batch`** để sản xuất hàng loạt, và notebook **Google Colab GPU/RAM/CPU Turbo Studio** để mở khóa tăng tốc phần cứng **NVIDIA L4 / T4 WebGL + `h264_nvenc`**, chạy đa luồng tối đa theo **12+ vCPU / 53 GB RAM**, tự động ghép âm thanh và kiểm tra QA từng frame.
 
 ---
 
@@ -10,8 +10,9 @@ Kho lưu trữ đóng gói các video short dựng bằng **Remotion + React Thr
 
 | Composition ID | Tiêu đề | Thời lượng | Nội dung |
 | :--- | :--- | :--- | :--- |
+| **`LateSleepShort`** | *Chê Mấy Đứa Ngủ Muộn* | 21.00s (630 frames @ 30fps) | Thề 11 giờ ngủ nhưng 2 giờ sáng vẫn ôm máy, 7 giờ đập chuông báo thức, lết lên lớp ngủ gật thẳng mặt thầy — rồi tối đó lại 2 giờ sáng tiếp. |
 | **`OversleepShort`** | *Ngủ quá nhiều* | 13.07s (392 frames @ 30fps) | Tắt báo thức thêm 5 phút, mặt trời vút qua trưa, hoảng loạn chạy ra cửa — cú twist Chủ nhật. |
-| **`SEIntroShort`** | *Cây Cầu Phần Mềm* | 59.5s (1785 frames @ 30fps) | Giới thiệu môn Công nghệ Phần mềm qua phép ẩn dụ cây cầu và 5 trụ cột SE. |
+| **`SEIntroShort`** | *Cây Cầu Phần Mềm* | 59.50s (1785 frames @ 30fps) | Giới thiệu môn Công nghệ Phần mềm qua phép ẩn dụ cây cầu và 5 trụ cột SE. |
 
 ---
 
@@ -56,33 +57,69 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
 
 ---
 
-## Hướng dẫn Batch Render trên Google Colab (Tiếng Việt)
+## Hướng dẫn Batch Render trên Google Colab (L4 / T4 GPU Turbo)
 
+### Vì sao notebook cũ chỉ dùng `0.0 GB VRAM` & `4.4 / 53 GB RAM`, và bản mới đã giải quyết ra sao?
+1. **Mở khóa NVIDIA GPU WebGL thực sự (Cell 1):**
+   - In đầy đủ cấu hình phần cứng thực tế (`nvidia-smi` GPU/VRAM/driver, số vCPU, System RAM, Disk free, `/dev/shm`).
+   - Quét toàn bộ thư mục thư viện NVIDIA trên Colab (`/usr/lib64-nvidia`, `/usr/lib/x86_64-linux-gnu`, `/usr/local/nvidia/lib64` và `ldconfig -p`) và đăng ký `/etc/ld.so.conf.d/nvidia-colab.conf` + `LD_LIBRARY_PATH` cho cả Chrome lẫn FFmpeg NVENC.
+   - Tự động cấp đủ thư viện user-space GL/EGL/Vulkan (`libEGL_nvidia`, `libGLX_nvidia`, `libGLESv2_nvidia`, `libnvidia-glcore`) theo **3 tầng an toàn** (không bao giờ đụng vào kernel driver của Colab):
+     1. Dùng trực tiếp thư viện sẵn có nếu đầy đủ.
+     2. Cài đúng phiên bản `libnvidia-gl-<major> --no-install-recommends` từ `apt`.
+     3. Trích xuất user-space `.so` từ bộ cài NVIDIA `.run --extract-only` khớp đúng phiên bản driver host (đã kiểm chứng trên Colab L4) và nâng cấp `libvulkan1` qua LunarG nếu chạy driver 570+ trên Ubuntu 22.04.
+   - **Không cài `mesa-vulkan-drivers` trên máy có GPU NVIDIA**, ghi sạch `/usr/share/glvnd/egl_vendor.d/10_nvidia.json` & `/etc/vulkan/icd.d/nvidia_icd.json`, đồng thời ép `VK_ICD_FILENAMES`, `VK_DRIVER_FILES`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `__GLX_VENDOR_LIBRARY_NAME=nvidia`, `__NV_PRIME_RENDER_OFFLOAD=1` để chặn hoàn toàn việc Mesa `llvmpipe` chiếm quyền GPU.
+2. **Chẩn đoán `UNMASKED_RENDERER_WEBGL` thực tế (Cell 3A):**
+   - Trước khi render Remotion, chạy probe Chrome trực tiếp (`WEBGL_debug_renderer_info`, `<3s`/backend) trên từng backend ứng viên (`angle-egl`, `vulkan`, `angle-vulkan`, `vulkan-xvfb`, `egl`, `angle-gl`, `swiftshader`).
+   - Gắn nhãn tường minh **`🚀 REAL GPU (NVIDIA ...)`** so với **`🐢 CPU SOFTWARE (llvmpipe/SwiftShader)`** và **luôn xếp hạng GPU thật cao hơn tuyệt đối so với CPU**, chỉ fallback về SwiftShader nếu không backend nào nhận được GPU phần cứng.
+3. **`CONCURRENCY="auto"` co giãn theo phần cứng lên tới 12+ vCPU & 53 GB RAM (Cell 3B):**
+   - Tự tính trần concurrency an toàn từ `os.cpu_count()`, `System RAM` (~2.5 GB/tab + 2 GB headroom) và `GPU VRAM` (~1.5 GB/tab + 2 GB headroom) — ví dụ:
+     - **Colab L4 (12 vCPU / 53 GB RAM / 22.5 GB VRAM):** benchmark lát 16 frame (`--frames=0-15`) qua `[4, 8, 12]` (GPU) hoặc `[4, 8, 10]` (CPU).
+     - **Colab T4 High-RAM (8 vCPU / 51 GB RAM / 15 GB VRAM):** benchmark `[2, 4, 8]`.
+     - **Colab T4 tiêu chuẩn (2 vCPU / 12.7 GB RAM):** benchmark `[1, 2]`.
+   - Trong lúc benchmark tự lấy mẫu đỉnh **GPU VRAM** & **System RAM**, in chính xác **fps** và **thời gian dự kiến toàn bộ batch**, rồi tự chọn mức nhanh nhất (kèm ladder hạ dần `N → N//2 → ... → 2 → 1` nếu gặp OOM).
+4. **Capture JPEG chất lượng cao + Hardware NVENC (`IMAGE_FORMAT`, `ENCODER`, `FAST_MODE`):**
+   - `IMAGE_FORMAT`: mặc định `"jpeg"` (`--jpeg-quality=92`) giúp giảm băng thông chụp frame giữa Chromium → FFmpeg so với `"png"` mà vẫn giữ sắc nét viền toon.
+   - `ENCODER`: mặc định `"auto"` — chạy kiểm chứng runtime 0.1 giây `h264_nvenc` trên FFmpeg đi kèm Remotion 4.0.549:
+     - Nếu `h264_nvenc` chạy thật: dùng `--hardware-acceleration=if-possible --video-bitrate=12M` (tự động bỏ `--crf` và `--x264-preset` để không bị Remotion bỏ qua NVENC hay lỗi preset).
+     - Nếu không có phần cứng NVENC: tự chuyển sang `x264-veryfast` (`--hardware-acceleration=disable --crf=16 --x264-preset=veryfast`).
+   - `FAST_MODE`: mặc định `True` trên Colab (truyền `--props={"fastMode":true}` để tối ưu MSAA, Bloom, shadow & DOF trong khi vẫn giữ chất lượng hình ảnh sạch đẹp; chạy local mặc định `fastMode: false`).
+   - Tự động mở rộng `NODE_OPTIONS="--max-old-space-size=8192"`, `--force-gpu-mem-available-mb=8192` (trên GPU >=16 GB VRAM) và `REMOTION_CACHE_MB=2048` trên máy >=32 GB RAM; lọc trùng log tiến độ và in telemetry `[VRAM | RAM | fps | ETA]` định kỳ.
+
+### Các bước chạy trên Colab
 1. Nhấn nút **Open In Colab** ở trên để mở [`render_colab.ipynb`](./render_colab.ipynb).
-2. Trên thanh menu Colab, bật GPU: **Runtime → Change runtime type → T4 GPU** (hoặc **L4 GPU**).
-3. Chạy **Cell 1 (Setup Environment)**:
-   - Kiểm tra GPU (`nvidia-smi`), tự tìm `libEGL_nvidia.so*` / `libGLX_nvidia.so*` để tạo manifest `10_nvidia.json` / `nvidia_icd.json` (nếu thiếu) và in chẩn đoán rõ ràng xem container có driver NVIDIA OpenGL/EGL hay Colab chỉ cấp CUDA (WebGL chạy CPU).
-   - Clone/pull repo này, cài Node.js 22, Google Chrome + thư viện WebGL/Vulkan/EGL, `ffmpeg`, thư viện Python QA (`numpy`, `pillow`, `scipy`) và `npm ci` trong `remotion/`.
-4. Chạy **Cell 2 (Batch Render Parameters & Discovery)** để chọn chế độ render:
-   - `COMPOSITION`:
-     - **`"ALL"`**: tự động quét mọi `<Composition id="...">` trong `remotion/src/Root.tsx` (bỏ qua `_template`) có thư mục `videos/<CompId>/` đầy đủ `audio/mix.wav` và `shots.json`.
-     - **Tên 1 video**: `"OversleepShort"`, `"SEIntroShort"`, hoặc tên `<CompId>` mới.
-     - **Danh sách tùy chọn**: nhập các Composition ID cách nhau bởi dấu phẩy, ví dụ `"OversleepShort,Video3,Video4"`.
-   - `SCALE`: chọn `"1.0"` cho **Full HD dọc (1080×1920)** (mặc định, ổn định & nhanh trên Colab), hoặc `"1.333333"` để xuất **2K (1440×2560)** (`"0.5"` / `"0.75"` để test nhanh).
-   - `GL_BACKEND`: để `"auto"` để notebook tự benchmark các backend WebGL (`angle-egl`, `egl`, `angle-gl`, `angle-vulkan`, và tự động gộp thêm `swiftshader` khi không có `nvidia_icd.json` / `10_nvidia.json` để so tốc độ với Mesa `llvmpipe`) rồi chọn backend **nhanh nhất**.
-   - `CONCURRENCY`: `"auto"` (mặc định: benchmark 4 frame `concurrency=2` vs `1` ở `SCALE` hiện tại để chọn mức nhanh hơn mà ổn định; hoặc chọn `"1"`, `"2"`, `"4"`).
-   - `FAST_MODE`: mặc định `True` trên Colab (truyền `--props={"fastMode":true}` để giảm MSAA `4→0`, Bloom `6→4` levels và giảm 50% sample DOF trong `lensblur.ts` giúp tăng tốc rõ rệt; render local vẫn giữ mặc định `fastMode: false` để đạt chất lượng tối đa).
-   - `FRAMES`: để trống `""` để render toàn bộ video, hoặc nhập `"0-29"` để test nhanh 1 giây đầu.
-   - `SKIP_EXISTING`: tích chọn nếu muốn bỏ qua các video đã có sẵn `out/<comp>/video.mp4`.
-5. Chạy **Cell 3 (Auto-detect & Batch Render)**:
-   - Bundle Remotion **1 lần duy nhất**, benchmark backend WebGL + auto-detect `CONCURRENCY`, stream log trực tiếp ra Colab và lần lượt render `out/<comp>/video.mp4` (`h264`, `--crf=16`) kèm tự động fallback (`--concurrency=1` → `--scale=1.0`) nếu gặp lỗi bộ nhớ.
-6. Chạy **Cell 4 (Batch Mux & QA)**:
-   - Ghép `video.mp4` với `videos/<comp>/audio/mix.wav` bằng `ffmpeg` (`AAC 192 kbps`) → `out/<comp>/final.mp4`.
-   - Chạy `python3 remotion/scripts/short_qa.py` đối chiếu `videos/<comp>/shots.json` → `out/<comp>/qa/`.
-   - In **bảng tổng hợp** trạng thái render, thời gian, dung lượng, loudness (LUFS) và kết quả QA (`PASS` / `CHECK`) cho tất cả video.
-7. Chạy **Cell 5 (View & 1-Click Batch ZIP Download)**:
-   - Hiển thị `qa/report.md` và toàn bộ contact sheet `qa/sheet_*.jpg` của từng video ngay trong Colab.
-   - Tự động nén toàn bộ video thành **`out/batch_finals.zip`** và toàn bộ báo cáo/ảnh QA thành **`out/batch_qa.zip`** để tải về bằng 1 click.
+2. Bật GPU: **Runtime → Change runtime type → L4 GPU** (khuyên dùng) hoặc **T4 GPU**.
+3. Chạy **Cell 1 (Setup Environment)** để cấu hình phần cứng, mở khóa NVIDIA GL/EGL/Vulkan, cài Node.js 22, Chrome, `ffmpeg`, thư viện QA Python và `npm ci`.
+4. Chọn thông số ở **Cell 2 (Batch Render Parameters & Discovery)**:
+   - `COMPOSITION`: `"ALL"` (tự quét mọi `<Composition>` trong `remotion/src/Root.tsx` có đủ `videos/<CompId>/audio/mix.wav` & `shots.json`), 1 video (`"LateSleepShort"`, `"OversleepShort"`, `"SEIntroShort"`), hoặc danh sách cách nhau bởi dấu phẩy.
+   - `SCALE`: `"1.0"` (1080×1920 Full HD dọc), `"1.333333"` (1440×2560 2K), `"0.75"`, `"0.5"`.
+   - `GL_BACKEND`: `"auto"` (khuyên dùng) hoặc chọn thủ công `"angle-egl"`, `"angle-vulkan"`, `"vulkan"`, `"egl"`, `"angle-gl"`, `"swiftshader"`.
+   - `CONCURRENCY`: `"auto"` (khuyên dùng) hoặc chọn tay `"1"` .. `"12"`.
+   - `FAST_MODE`: `True` (mặc định Colab).
+   - `IMAGE_FORMAT`: `"jpeg"` (nhanh, quality 92) hoặc `"png"`.
+   - `ENCODER`: `"auto"` (`nvenc` nếu có → `x264-veryfast`), `"nvenc"`, `"x264-veryfast"`, `"x264-default"`.
+   - `FRAMES`: `""` (toàn bộ video) hoặc `"0-29"` để test nhanh 1 giây đầu.
+   - `SKIP_EXISTING`: tích chọn nếu muốn bỏ qua các video đã render sẵn `out/<comp>/video.mp4`.
+5. Chạy **Cell 3** để bundle Remotion 1 lần, probe `UNMASKED_RENDERER_WEBGL`, benchmark `CONCURRENCY` trên 16 frame và render hàng loạt `out/<comp>/video.mp4`.
+6. Chạy **Cell 4** để ghép âm thanh `mix.wav` (`ffmpeg -c:v copy` tức thì, `AAC 192 kbps`) → `out/<comp>/final.mp4`, chạy `short_qa.py` → `out/<comp>/qa/` và in bảng tổng hợp (Time, FPS, Concurrency, Encoder, Peak VRAM/RAM, QA, Loudness).
+7. Chạy **Cell 5** để xem báo cáo QA, contact sheets ngay trên Colab và tải 1-click **`out/batch_finals.zip`** + **`out/batch_qa.zip`**.
+
+---
+
+## Biến môi trường hỗ trợ trong `remotion/remotion.config.ts`
+
+File [`remotion/remotion.config.ts`](./remotion/remotion.config.ts) giữ mặc định chạy ổn định trên CPU VM cục bộ khi không đặt biến môi trường, đồng thời hỗ trợ đầy đủ các biến cho Colab / máy chủ GPU mà không xung đột flag với `@remotion/renderer`:
+
+- `REMOTION_GL`: `angle` | `angle-egl` | `egl` | `swangle` | `swiftshader` | `vulkan`
+- `REMOTION_ANGLE`: tùy chọn ghi đè `--use-angle=<val>` (chỉ áp dụng khi khác rỗng)
+- `REMOTION_CHROME_EXE`: đường dẫn Chrome, `auto`, hoặc `remotion` / `none` (để Remotion tự tải browser)
+- `REMOTION_CHROME_MODE`: `chrome-for-testing` (mặc định tự bật cho backend GPU trên Linux) | `headless-shell`
+- `REMOTION_SWIFTSHADER`: `0`/`false` để cấm ép `--enable-unsafe-swiftshader` trên backend GPU thật; `1`/`true` cho CPU fallback
+- `REMOTION_CHROME_ARGS`: danh sách flag Chrome bổ sung (tự định tuyến `--enable-features` / `--disable-features` sang `Config.setChromiumFeatures` để không ghi đè feature mặc định `Vulkan,UseSkiaRenderer,CanvasDrawElement` của Remotion)
+- `REMOTION_HARDWARE_ACCEL`: `disable` | `if-possible` | `required`
+- `REMOTION_IMAGE_FORMAT`: `jpeg` | `png` | `none`
+- `REMOTION_JPEG_QUALITY`: `0`–`100`
+- `REMOTION_X264_PRESET`: `ultrafast` .. `placebo` (tự động bỏ qua khi `REMOTION_HARDWARE_ACCEL` là `if-possible`/`required` để tránh lỗi `h264_nvenc`)
+- `REMOTION_CACHE_MB`: dung lượng cache MB cho `setOffthreadVideoCacheSizeInBytes` & `--disk-cache-size`
 
 ---
 
@@ -91,11 +128,11 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
 ```text
 animated-shorts-colab/
 ├── .agents/plugins/animated-shorts-batch/  # Antigravity Plugin (rules, skill, scripts, references)
-├── render_colab.ipynb                      # Notebook 1-click Colab GPU Batch Render + QA
+├── render_colab.ipynb                      # Notebook 1-click Colab GPU/RAM/CPU Turbo Batch Render + QA
 ├── README.md
 ├── .gitignore
 ├── remotion/                               # Remotion + Three.js project
-│   ├── remotion.config.ts                  # Đọc REMOTION_GL / REMOTION_ANGLE / REMOTION_CHROME_EXE / REMOTION_SWIFTSHADER
+│   ├── remotion.config.ts                  # Cấu hình GPU/WebGL/NVENC/Cache qua biến môi trường REMOTION_*
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── scripts/
@@ -107,8 +144,13 @@ animated-shorts-colab/
 │       └── videos/
 │           ├── _template/                  # Starter template chuẩn cho new_short.py
 │           ├── se_intro/                   # SEIntroShort
-│           └── oversleep/                  # OversleepShort
+│           ├── oversleep/                  # OversleepShort
+│           └── late_sleep/                 # LateSleepShort
 └── videos/
+    ├── LateSleepShort/
+    │   ├── SCRIPT.md
+    │   ├── shots.json
+    │   └── audio/mix.wav
     ├── SEIntroShort/
     │   ├── SCRIPT.md
     │   ├── shots.json
