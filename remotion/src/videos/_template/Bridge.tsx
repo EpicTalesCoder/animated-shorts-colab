@@ -14,6 +14,10 @@ import { LensBlur, GrainEffect } from "./lensblur";
 import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
 import { TOTAL, FLASH_AT, SHOTS, layersAt, dofAt } from "./story";
+import { Subtitles, WordTiming } from "../../shared/Subtitles";
+import wordsData from "./words.json";
+
+const WORDS: WordTiming[] = wordsData;
 
 export const SHORT_FRAMES = TOTAL;
 
@@ -152,7 +156,7 @@ const ShotView: React.FC<{ id: number; kit: Kit; alpha: number; fastMode?: boole
   </AbsoluteFill>
 );
 
-export const ShortComp: React.FC<{ fastMode?: boolean }> = ({ fastMode = false }) => {
+export const ShortComp: React.FC<{ fastMode?: boolean; subtitles?: boolean }> = ({ fastMode = false, subtitles = true }) => {
   const f = useCurrentFrame();
   const kit = useKit();
   if (!kit) return null;
@@ -162,7 +166,8 @@ export const ShortComp: React.FC<{ fastMode?: boolean }> = ({ fastMode = false }
       {layersAt(f).map((l, i) => (
         <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} fastMode={fastMode} />
       ))}
-      {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
+      <Subtitles words={WORDS} enabled={subtitles} />
+      {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash, zIndex: 60 }} />}
     </AbsoluteFill>
   );
 };

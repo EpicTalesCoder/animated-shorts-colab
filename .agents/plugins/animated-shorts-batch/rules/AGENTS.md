@@ -10,14 +10,14 @@ Every short produced with this plugin MUST preserve the exact visual, audio, tim
 - **Painted 3D Toon World (`build.ts`, `paint.ts`, `world.ts`, `shade.ts`, `ink.ts`, `lensblur.ts`, `grade.ts`)**:
   - Use `twoTone()` world materials, `InkPass` world outline pass, `LensBlur` thin-lens DOF (`dofAt`), emissive-only `BloomEffect` (`luminanceThreshold: 1.0`), `ToneMappingMode.NEUTRAL`, and `GradeEffect` (`day` or `golden` presets).
   - Keep `fx.ink.dispose()` cleanup inside `useEffect` in `Bridge.tsx` to avoid WebGL context exhaustion during batch renders.
-- **ZERO Text Captions or Labels**:
-  - Never render subtitles, captions, floating text labels, or readable words/numbers on 3D props, screens, plaques, or 2D effect cards.
-  - Communicate meaning with pure graphical icons (`crateIconTex`, `monitorTex`, `projectorErrorTex`, `pillarIconTex`, `alarmFaceTex`, `calendarIconTex`, `fxZzz`, `fxAlertSign`, `fxCheck`, `fxBug`).
+- **ZERO Readable Text in 3D Textures/Props + Vietnamese Karaoke Subtitles Overlay**:
+  - **3D textures, props, screens, plaques, and 2D effect cards MUST still have zero readable text or numbers** — communicate world/prop meaning strictly with pure graphical icons (`crateIconTex`, `monitorTex`, `projectorErrorTex`, `pillarIconTex`, `alarmFaceTex`, `calendarIconTex`, `fxZzz`, `fxAlertSign`, `fxCheck`, `fxBug`).
+  - **Vietnamese karaoke subtitles** are rendered cleanly on top via `remotion/src/shared/Subtitles.tsx`, driven by each composition's `words.json` (`subtitles: true` by default in `Root.tsx`, toggleable off via `--props='{"subtitles":false}'` on CLI or `SUBTITLES = False` in Colab Cell 2).
 
 ## 2. Vietnamese Voice & Audio Pipeline
 - **Voice**: `edge-tts` `vi-VN-NamMinhNeural`, steady deadpan-warm conversational pacing (`rate` typically `-1%` to `+12%`).
 - **Phonetics**: Apply `phonetic_map` replacements to TTS input (e.g. `code` → `cốt`, `bug` → `bắc`) while keeping the original clean Vietnamese/tech display tokens in `words.json` with zero timestamp overlaps (`prev.end <= curr.start`).
-- **Voice Output**: `videos/<CompId>/voice/voice.wav` (48 kHz, mono, 24-bit PCM, 40 Hz HPF, -2.0 dBFS peak) + `videos/<CompId>/voice/words.json`.
+- **Voice & Subtitle Output**: `videos/<CompId>/voice/voice.wav` (48 kHz, mono, 24-bit PCM, 40 Hz HPF, -2.0 dBFS peak), `videos/<CompId>/voice/words.json`, and `videos/<CompId>/voice/subtitles.srt` (2–4 word karaoke chunks, `HH:MM:SS,mmm` timestamps). `batch_voice.py` automatically syncs `words.json` → `remotion/src/videos/<slug>/words.json` whenever the scene folder exists.
 - **Master Audio Mix**: `videos/<CompId>/audio/mix.wav` (48 kHz, stereo, 24-bit PCM) with exact sample count `N = round(TOTAL / 30 * 48000)` matching `videos/<CompId>/shots.json`.
   - Integrated loudness **`-15.0 LUFS`** (±0.1 LU), true peak **`<= -1.2 dBTP`** (4x-oversampled look-ahead limiter).
   - Speech ducking `-3.0 dB` keyed from `words.json`; SFX events at `-6.0 dB` relative to voice; continuous low ambience bed so `ffmpeg silencedetect=n=-45dB:d=0.3` returns `none`.
@@ -32,7 +32,7 @@ Every short produced with this plugin MUST preserve the exact visual, audio, tim
   - Separate isolated sets (e.g., Launchpad at `(-220, D0, -220)`) far outside main plaza sight lines.
 
 ## 4. Batch Workflow & Colab Rendering
-- Scaffold new shorts via `new_short.py --id <CompId> --slug <slug> --repo <path>` (clones `remotion/src/videos/_template/`, registers `<Composition id="<CompId>" ...>` in `remotion/src/Root.tsx`, creates `videos/<CompId>/`).
+- Scaffold new shorts via `new_short.py --id <CompId> --slug <slug> --repo <path>` (clones `remotion/src/videos/_template/`, registers `<Composition id="<CompId>" defaultProps={{ fastMode: false, subtitles: true }} ...>` in `remotion/src/Root.tsx`, copies `videos/<CompId>/voice/words.json` into `remotion/src/videos/<slug>/words.json` if present, and creates `videos/<CompId>/`).
 - Always verify `cd remotion && npx tsc --noEmit` (0 errors) and render keyframe stills via `node scripts/bridge-stills.mjs --comp <CompId> ...` before pushing.
 - Never commit `node_modules/`, `out/`, `stem_*.wav`, or temporary render files.
-- Batch-render all compositions on Google Colab GPU via `render_colab.ipynb` (`COMPOSITION = "ALL"` or comma-separated list) and validate `qa/report.md` + `qa/sheet_*.jpg` from `short_qa.py`.
+- Batch-render all compositions on Google Colab GPU via `render_colab.ipynb` (`COMPOSITION = "ALL"` or comma-separated list, `SUBTITLES = True` checkbox in Cell 2, `.srt` export to `out/<CompId>/subtitles.srt` bundled into `batch_finals.zip`) and validate `qa/report.md` + `qa/sheet_*.jpg` from `short_qa.py`.

@@ -1,0 +1,377 @@
+[
+  {
+    "word": "Đứa",
+    "start": 0.175,
+    "end": 0.409
+  },
+  {
+    "word": "nào",
+    "start": 0.409,
+    "end": 0.631
+  },
+  {
+    "word": "cũng",
+    "start": 0.631,
+    "end": 0.829
+  },
+  {
+    "word": "thề",
+    "start": 0.829,
+    "end": 0.969
+  },
+  {
+    "word": "mười",
+    "start": 0.969,
+    "end": 1.168
+  },
+  {
+    "word": "một",
+    "start": 1.168,
+    "end": 1.367
+  },
+  {
+    "word": "giờ",
+    "start": 1.367,
+    "end": 1.565
+  },
+  {
+    "word": "ngủ",
+    "start": 1.565,
+    "end": 1.962
+  },
+  {
+    "word": "Kết",
+    "start": 2.742,
+    "end": 2.975
+  },
+  {
+    "word": "quả",
+    "start": 2.975,
+    "end": 3.186
+  },
+  {
+    "word": "hai",
+    "start": 3.186,
+    "end": 3.361
+  },
+  {
+    "word": "giờ",
+    "start": 3.361,
+    "end": 3.548
+  },
+  {
+    "word": "sáng",
+    "start": 3.548,
+    "end": 3.887
+  },
+  {
+    "word": "vẫn",
+    "start": 3.887,
+    "end": 4.097
+  },
+  {
+    "word": "ôm",
+    "start": 4.097,
+    "end": 4.272
+  },
+  {
+    "word": "máy",
+    "start": 4.272,
+    "end": 4.447
+  },
+  {
+    "word": "lướt",
+    "start": 4.447,
+    "end": 4.681
+  },
+  {
+    "word": "Bốn",
+    "start": 4.921,
+    "end": 5.225
+  },
+  {
+    "word": "giờ",
+    "start": 5.225,
+    "end": 5.4
+  },
+  {
+    "word": "mới",
+    "start": 5.4,
+    "end": 5.599
+  },
+  {
+    "word": "chợp",
+    "start": 5.599,
+    "end": 5.832
+  },
+  {
+    "word": "mắt",
+    "start": 5.832,
+    "end": 6.019
+  },
+  {
+    "word": "sáng",
+    "start": 6.218,
+    "end": 6.51
+  },
+  {
+    "word": "chuông",
+    "start": 6.51,
+    "end": 6.72
+  },
+  {
+    "word": "réo",
+    "start": 6.72,
+    "end": 6.919
+  },
+  {
+    "word": "như",
+    "start": 6.919,
+    "end": 7.082
+  },
+  {
+    "word": "cháy",
+    "start": 7.082,
+    "end": 7.316
+  },
+  {
+    "word": "nhà",
+    "start": 7.316,
+    "end": 7.561
+  },
+  {
+    "word": "vẫn",
+    "start": 7.561,
+    "end": 7.748
+  },
+  {
+    "word": "cố",
+    "start": 7.748,
+    "end": 7.958
+  },
+  {
+    "word": "đập",
+    "start": 7.958,
+    "end": 8.145
+  },
+  {
+    "word": "tắt",
+    "start": 8.145,
+    "end": 8.344
+  },
+  {
+    "word": "Lết",
+    "start": 8.584,
+    "end": 8.841
+  },
+  {
+    "word": "tới",
+    "start": 8.841,
+    "end": 9.075
+  },
+  {
+    "word": "lớp",
+    "start": 9.075,
+    "end": 9.308
+  },
+  {
+    "word": "mặt",
+    "start": 9.308,
+    "end": 9.483
+  },
+  {
+    "word": "đơ",
+    "start": 9.483,
+    "end": 9.67
+  },
+  {
+    "word": "mất",
+    "start": 9.67,
+    "end": 9.857
+  },
+  {
+    "word": "hồn",
+    "start": 9.857,
+    "end": 10.196
+  },
+  {
+    "word": "đầu",
+    "start": 10.348,
+    "end": 10.617
+  },
+  {
+    "word": "óc",
+    "start": 10.617,
+    "end": 10.745
+  },
+  {
+    "word": "quay",
+    "start": 10.745,
+    "end": 10.909
+  },
+  {
+    "word": "cuồng",
+    "start": 10.909,
+    "end": 11.154
+  },
+  {
+    "word": "như",
+    "start": 11.154,
+    "end": 11.341
+  },
+  {
+    "word": "dính",
+    "start": 11.341,
+    "end": 11.528
+  },
+  {
+    "word": "đàn",
+    "start": 11.528,
+    "end": 11.703
+  },
+  {
+    "word": "bọ",
+    "start": 11.703,
+    "end": 12.042
+  },
+  {
+    "word": "May",
+    "start": 12.302,
+    "end": 12.734
+  },
+  {
+    "word": "mà",
+    "start": 12.734,
+    "end": 12.909
+  },
+  {
+    "word": "vẫn",
+    "start": 12.909,
+    "end": 13.12
+  },
+  {
+    "word": "kịp",
+    "start": 13.12,
+    "end": 13.33
+  },
+  {
+    "word": "điểm",
+    "start": 13.33,
+    "end": 13.552
+  },
+  {
+    "word": "danh",
+    "start": 13.552,
+    "end": 13.856
+  },
+  {
+    "word": "Xui",
+    "start": 14.635,
+    "end": 15.021
+  },
+  {
+    "word": "là",
+    "start": 15.021,
+    "end": 15.126
+  },
+  {
+    "word": "ngủ",
+    "start": 15.126,
+    "end": 15.383
+  },
+  {
+    "word": "gật",
+    "start": 15.383,
+    "end": 15.581
+  },
+  {
+    "word": "thẳng",
+    "start": 15.581,
+    "end": 15.827
+  },
+  {
+    "word": "mặt",
+    "start": 15.827,
+    "end": 16.014
+  },
+  {
+    "word": "thầy",
+    "start": 16.014,
+    "end": 16.177
+  },
+  {
+    "word": "trên",
+    "start": 16.177,
+    "end": 16.399
+  },
+  {
+    "word": "bục",
+    "start": 16.399,
+    "end": 16.621
+  },
+  {
+    "word": "Thề",
+    "start": 16.921,
+    "end": 17.178
+  },
+  {
+    "word": "tối",
+    "start": 17.178,
+    "end": 17.365
+  },
+  {
+    "word": "nay",
+    "start": 17.365,
+    "end": 17.54
+  },
+  {
+    "word": "ngủ",
+    "start": 17.54,
+    "end": 17.762
+  },
+  {
+    "word": "sớm",
+    "start": 17.762,
+    "end": 18.019
+  },
+  {
+    "word": "á",
+    "start": 18.019,
+    "end": 18.264
+  },
+  {
+    "word": "Tối",
+    "start": 19.044,
+    "end": 19.301
+  },
+  {
+    "word": "nay",
+    "start": 19.301,
+    "end": 19.511
+  },
+  {
+    "word": "lại",
+    "start": 19.511,
+    "end": 19.71
+  },
+  {
+    "word": "hai",
+    "start": 19.71,
+    "end": 19.885
+  },
+  {
+    "word": "giờ",
+    "start": 19.885,
+    "end": 20.084
+  },
+  {
+    "word": "sáng",
+    "start": 20.084,
+    "end": 20.329
+  },
+  {
+    "word": "tiếp",
+    "start": 20.329,
+    "end": 20.574
+  }
+]

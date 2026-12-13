@@ -30,17 +30,17 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
 
 ### 2. Quy trình tạo hàng loạt video từ danh sách chủ đề (`batch.json`)
 1. **Chuẩn bị manifest `batch.json`** (xem mẫu tại `.agents/plugins/animated-shorts-batch/skills/animated-shorts-batch/examples/batch_example.json`) gồm danh sách `id` (Composition ID), `slug`, kịch bản thoại tiếng Việt, và `shots`.
-2. **Tạo giọng đọc & `words.json` hàng loạt** (tự động áp dụng từ điển phiên âm tiếng Việt và tách timestamp từng từ):
+2. **Tạo giọng đọc, `words.json` & phụ đề `.srt` hàng loạt** (tự động áp dụng từ điển phiên âm tiếng Việt, tách timestamp từng từ, xuất `videos/<CompId>/voice/subtitles.srt`, và đồng bộ `words.json` → `remotion/src/videos/<slug>/words.json` nếu thư mục scene đã tồn tại):
    ```bash
    python3 .agents/plugins/animated-shorts-batch/skills/animated-shorts-batch/scripts/batch_voice.py \
      --manifest batch.json --repo .
    ```
-3. **Khởi tạo scene Remotion mới từ `_template/`** cho từng video (tự động copy `_template/` → `remotion/src/videos/<slug>/`, đổi tên export, đăng ký `<Composition>` trong `remotion/src/Root.tsx`, và tạo sẵn thư mục `videos/<CompId>/`):
+3. **Khởi tạo scene Remotion mới từ `_template/`** cho từng video (tự động copy `_template/` → `remotion/src/videos/<slug>/`, đồng bộ sẵn `videos/<CompId>/voice/words.json` nếu đã tạo, đổi tên export, đăng ký `<Composition defaultProps={{ fastMode: false, subtitles: true }} ...>` trong `remotion/src/Root.tsx`, và tạo sẵn thư mục `videos/<CompId>/`):
    ```bash
    python3 .agents/plugins/animated-shorts-batch/skills/animated-shorts-batch/scripts/new_short.py \
      --id <CompId> --slug <folder_slug> --repo .
    ```
-   Sau đó chỉnh `story.ts`, `cast.ts`, `world.ts` theo từng `shots.json` & `words.json` (tái sử dụng 3D props/sets trong `references/REUSABLE_MODELS.md`).
+   Sau đó chỉnh `story.ts`, `cast.ts`, `world.ts` theo từng `shots.json` & `words.json` (tái sử dụng 3D props/sets trong `references/REUSABLE_MODELS.md`). *Lưu ý: các texture/prop 3D vẫn giữ **0 chữ đọc được** (chỉ dùng icon/biểu tượng); phụ đề karaoke tiếng Việt được vẽ sắc nét ở lớp trên cùng qua `remotion/src/shared/Subtitles.tsx`.*
 4. **Kiểm tra TypeScript & render ảnh tĩnh nhanh (`bridge-stills.mjs --comp`)**:
    ```bash
    cd remotion
@@ -54,6 +54,17 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
      --manifest batch.json --repo .
    ```
 6. **Commit & push lên GitHub**, sau đó chuyển sang Google Colab để render GPU hàng loạt!
+
+---
+
+## Phụ đề Karaoke Tiếng Việt & Xuất `.srt`
+
+Tất cả các short (`LateSleepShort`, `OversleepShort`, `SEIntroShort` và mọi short mới từ `_template/`) tích hợp sẵn lớp phụ đề karaoke tiếng Việt **`remotion/src/shared/Subtitles.tsx`** đồng bộ từng từ với `words.json`:
+- **Bật mặc định, tắt/bật linh hoạt:** `defaultProps={{ fastMode: false, subtitles: true }}` trong `remotion/src/Root.tsx`.
+  - Trên **Google Colab**: tick/bỏ tick **`SUBTITLES = True`** ngay trong **Cell 2** (tự truyền `"subtitles": true/false` vào `--props` cho cả benchmark và batch render).
+  - Trên **Local CLI**: truyền `--props='{"subtitles":false}'` vào `npx remotion render` / `npx remotion still` để xuất bản sạch không có phụ đề gắn cứng.
+- **Chuẩn hiển thị tiếng Việt sắc nét:** Cụm ngắn **2–4 từ** (tối đa ~22 ký tự), ngắt tự nhiên theo dấu câu và nhịp nghỉ, tô vàng **`#FFE14D`** từ đang đọc với viền mực tím đậm `#241726` (`paintOrder: stroke fill`, font `Noto Sans` / `DejaVu Sans` được cài sẵn ở Colab **Cell 1** qua `fonts-noto-core fonts-dejavu-core`) bảo toàn tuyệt đối mọi dấu tiếng Việt (`ắ, ề, ỗ, ự, ả, ộ...`).
+- **Tự động xuất file `.srt`:** **Cell 4** trên Colab tự sinh **`out/<CompId>/subtitles.srt`** (chuẩn mốc thời gian `HH:MM:SS,mmm`, khớp cụm 2–4 từ) và **Cell 5** đóng gói **`<CompId>_subtitles.srt`** ngay cạnh **`<CompId>_final.mp4`** trong **`out/batch_finals.zip`** để tiện đăng YouTube Shorts / TikTok / Reels.
 
 ---
 
@@ -77,31 +88,32 @@ Plugin **`animated-shorts-batch`** tái sử dụng toàn bộ hệ thống nhâ
      - **Colab T4 High-RAM (8 vCPU / 51 GB RAM / 15 GB VRAM):** benchmark `[2, 4, 8]`.
      - **Colab T4 tiêu chuẩn (2 vCPU / 12.7 GB RAM):** benchmark `[1, 2]`.
    - Trong lúc benchmark tự lấy mẫu đỉnh **GPU VRAM** & **System RAM**, in chính xác **fps** và **thời gian dự kiến toàn bộ batch**, rồi tự chọn mức nhanh nhất (kèm ladder hạ dần `N → N//2 → ... → 2 → 1` nếu gặp OOM).
-4. **Capture JPEG chất lượng cao + Hardware NVENC (`IMAGE_FORMAT`, `ENCODER`, `FAST_MODE`):**
+4. **Capture JPEG chất lượng cao + Hardware NVENC (`IMAGE_FORMAT`, `ENCODER`, `FAST_MODE`, `SUBTITLES`):**
    - `IMAGE_FORMAT`: mặc định `"jpeg"` (`--jpeg-quality=92`) giúp giảm băng thông chụp frame giữa Chromium → FFmpeg so với `"png"` mà vẫn giữ sắc nét viền toon.
    - `ENCODER`: mặc định `"auto"` — chạy kiểm chứng runtime 0.1 giây `h264_nvenc` trên FFmpeg đi kèm Remotion 4.0.549:
      - Nếu `h264_nvenc` chạy thật: dùng `--hardware-acceleration=if-possible --video-bitrate=12M` (tự động bỏ `--crf` và `--x264-preset` để không bị Remotion bỏ qua NVENC hay lỗi preset).
      - Nếu không có phần cứng NVENC: tự chuyển sang `x264-veryfast` (`--hardware-acceleration=disable --crf=16 --x264-preset=veryfast`).
-   - `FAST_MODE`: mặc định `True` trên Colab (truyền `--props={"fastMode":true}` để tối ưu MSAA, Bloom, shadow & DOF trong khi vẫn giữ chất lượng hình ảnh sạch đẹp; chạy local mặc định `fastMode: false`).
+   - `FAST_MODE` & `SUBTITLES`: mặc định cả hai đều `True` trên Colab (truyền `--props={"fastMode":true,"subtitles":true}` cho cả benchmark lẫn batch render; chạy local mặc định `fastMode: false, subtitles: true`).
    - Tự động mở rộng `NODE_OPTIONS="--max-old-space-size=8192"`, `--force-gpu-mem-available-mb=8192` (trên GPU >=16 GB VRAM) và `REMOTION_CACHE_MB=2048` trên máy >=32 GB RAM; lọc trùng log tiến độ và in telemetry `[VRAM | RAM | fps | ETA]` định kỳ.
 
 ### Các bước chạy trên Colab
 1. Nhấn nút **Open In Colab** ở trên để mở [`render_colab.ipynb`](./render_colab.ipynb).
 2. Bật GPU: **Runtime → Change runtime type → L4 GPU** (khuyên dùng) hoặc **T4 GPU**.
-3. Chạy **Cell 1 (Setup Environment)** để cấu hình phần cứng, mở khóa NVIDIA GL/EGL/Vulkan, cài Node.js 22, Chrome, `ffmpeg`, thư viện QA Python và `npm ci`.
+3. Chạy **Cell 1 (Setup Environment)** để cấu hình phần cứng, mở khóa NVIDIA GL/EGL/Vulkan, cài font tiếng Việt (`fonts-noto-core`, `fonts-dejavu-core`), Node.js 22, Chrome, `ffmpeg`, thư viện QA Python và `npm ci`.
 4. Chọn thông số ở **Cell 2 (Batch Render Parameters & Discovery)**:
    - `COMPOSITION`: `"ALL"` (tự quét mọi `<Composition>` trong `remotion/src/Root.tsx` có đủ `videos/<CompId>/audio/mix.wav` & `shots.json`), 1 video (`"LateSleepShort"`, `"OversleepShort"`, `"SEIntroShort"`), hoặc danh sách cách nhau bởi dấu phẩy.
    - `SCALE`: `"1.0"` (1080×1920 Full HD dọc), `"1.333333"` (1440×2560 2K), `"0.75"`, `"0.5"`.
    - `GL_BACKEND`: `"auto"` (khuyên dùng) hoặc chọn thủ công `"angle-egl"`, `"angle-vulkan"`, `"vulkan"`, `"egl"`, `"angle-gl"`, `"swiftshader"`.
    - `CONCURRENCY`: `"auto"` (khuyên dùng) hoặc chọn tay `"1"` .. `"12"`.
    - `FAST_MODE`: `True` (mặc định Colab).
+   - `SUBTITLES`: `True` (bật phụ đề karaoke tiếng Việt mặc định; bỏ chọn để render không phụ đề).
    - `IMAGE_FORMAT`: `"jpeg"` (nhanh, quality 92) hoặc `"png"`.
    - `ENCODER`: `"auto"` (`nvenc` nếu có → `x264-veryfast`), `"nvenc"`, `"x264-veryfast"`, `"x264-default"`.
    - `FRAMES`: `""` (toàn bộ video) hoặc `"0-29"` để test nhanh 1 giây đầu.
    - `SKIP_EXISTING`: tích chọn nếu muốn bỏ qua các video đã render sẵn `out/<comp>/video.mp4`.
 5. Chạy **Cell 3** để bundle Remotion 1 lần, probe `UNMASKED_RENDERER_WEBGL`, benchmark `CONCURRENCY` trên 16 frame và render hàng loạt `out/<comp>/video.mp4`.
-6. Chạy **Cell 4** để ghép âm thanh `mix.wav` (`ffmpeg -c:v copy` tức thì, `AAC 192 kbps`) → `out/<comp>/final.mp4`, chạy `short_qa.py` → `out/<comp>/qa/` và in bảng tổng hợp (Time, FPS, Concurrency, Encoder, Peak VRAM/RAM, QA, Loudness).
-7. Chạy **Cell 5** để xem báo cáo QA, contact sheets ngay trên Colab và tải 1-click **`out/batch_finals.zip`** + **`out/batch_qa.zip`**.
+6. Chạy **Cell 4** để ghép âm thanh `mix.wav` (`ffmpeg -c:v copy` tức thì, `AAC 192 kbps`) → `out/<comp>/final.mp4`, xuất phụ đề **`out/<comp>/subtitles.srt`**, chạy `short_qa.py` → `out/<comp>/qa/` và in bảng tổng hợp (Time, FPS, Concurrency, Encoder, Peak VRAM/RAM, QA, Loudness).
+7. Chạy **Cell 5** để xem báo cáo QA, contact sheets ngay trên Colab và tải 1-click **`out/batch_finals.zip`** (gồm `<comp>_final.mp4` + `<comp>_subtitles.srt`) + **`out/batch_qa.zip`**.
 
 ---
 
@@ -128,7 +140,7 @@ File [`remotion/remotion.config.ts`](./remotion/remotion.config.ts) giữ mặc 
 ```text
 animated-shorts-colab/
 ├── .agents/plugins/animated-shorts-batch/  # Antigravity Plugin (rules, skill, scripts, references)
-├── render_colab.ipynb                      # Notebook 1-click Colab GPU/RAM/CPU Turbo Batch Render + QA
+├── render_colab.ipynb                      # Notebook 1-click Colab GPU/RAM/CPU Turbo Batch Render + SRT + QA
 ├── README.md
 ├── .gitignore
 ├── remotion/                               # Remotion + Three.js project
@@ -141,11 +153,13 @@ animated-shorts-colab/
 │   └── src/
 │       ├── index.ts
 │       ├── Root.tsx
+│       ├── shared/
+│       │   └── Subtitles.tsx               # Phụ đề karaoke tiếng Việt (2–4 từ, #FFE14D highlight, #241726 stroke)
 │       └── videos/
-│           ├── _template/                  # Starter template chuẩn cho new_short.py
-│           ├── se_intro/                   # SEIntroShort
-│           ├── oversleep/                  # OversleepShort
-│           └── late_sleep/                 # LateSleepShort
+│           ├── _template/                  # Starter template chuẩn cho new_short.py (kèm words.json)
+│           ├── se_intro/                   # SEIntroShort (+ words.json)
+│           ├── oversleep/                  # OversleepShort (+ words.json)
+│           └── late_sleep/                 # LateSleepShort (+ words.json)
 └── videos/
     ├── LateSleepShort/
     │   ├── SCRIPT.md
@@ -171,6 +185,8 @@ npm ci
 npx tsc --noEmit
 node scripts/bridge-stills.mjs --comp OversleepShort ../out/OversleepShort/stills/f 0,100,240 0.5
 npx remotion render src/index.ts OversleepShort ../out/OversleepShort/video.mp4 --codec=h264 --crf=16 --scale=1.333333
+# Hoặc tắt phụ đề gắn cứng:
+# npx remotion render src/index.ts OversleepShort ../out/OversleepShort/video.mp4 --codec=h264 --crf=16 --scale=1.333333 --props='{"subtitles":false}'
 ffmpeg -y -i ../out/OversleepShort/video.mp4 -i ../videos/OversleepShort/audio/mix.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest ../out/OversleepShort/final.mp4
 python3 scripts/short_qa.py ../out/OversleepShort/final.mp4 ../out/OversleepShort/qa ../videos/OversleepShort/shots.json
 ```

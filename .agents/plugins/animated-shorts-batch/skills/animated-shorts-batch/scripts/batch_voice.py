@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Batch-generate 48 kHz mono 24-bit Vietnamese voiceovers (voice.wav) and zero-overlap
-word timings (words.json) from a batch.json manifest using edge-tts (vi-VN-NamMinhNeural) + ffmpeg.
+"""Batch-generate 48 kHz mono 24-bit Vietnamese voiceovers (voice.wav), zero-overlap
+word timings (words.json), matching karaoke SRT subtitles (subtitles.srt), and automatic
+sync to remotion/src/videos/<slug>/words.json using edge-tts (vi-VN-NamMinhNeural) + ffmpeg.
 
 Usage:
   python3 batch_voice.py --manifest batch.json --repo /path/to/animated-shorts-colab
@@ -151,6 +152,167 @@ def write_wav_24bit_mono(path: Path, audio: np.ndarray) -> None:
         w.writeframes(data)
 
 
+def format_srt_timestamp(seconds: float) -> str:
+    ms = max(0, int(round(float(seconds) * 1000)))
+    hours, rem = divmod(ms, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    secs, millis = divmod(rem, 1_000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def chunk_words_for_srt(
+    words: list[dict[str, Any]],
+    max_words: int = 4,
+    max_chars: int = 22,
+    hard_gap_sec: float = 0.28,
+    clause_gap_sec: float = 0.13,
+) -> list[dict[str, Any]]:
+    """Group word timings into 2-4 word subtitle cues matching remotion/src/shared/Subtitles.tsx."""
+    clean = [
+        {"word": str(w.get("word", "")).strip(), "start": float(w["start"]), "end": float(w["end"])}
+        for w in (words or [])
+        if str(w.get("word", "")).strip()
+    ]
+    if not clean:
+        return []
+
+    punct_end = (".", ",", "!", "?", ":", ";", "…")
+    # 1. Split into natural phrases at punctuation, long pauses (>0.28s), or clause pauses (>=0.13s after >=2 words)
+    phrases: list[list[dict[str, Any]]] = []
+    cur_p: list[dict[str, Any]] = []
+    for w in clean:
+        if cur_p:
+            prev = cur_p[-1]
+            gap = w["start"] - prev["end"]
+            if prev["word"].endswith(punct_end) or gap > hard_gap_sec or (gap >= clause_gap_sec and len(cur_p) >= 2):
+                phrases.append(cur_p)
+                cur_p = []
+        cur_p.append(w)
+    if cur_p:
+        phrases.append(cur_p)
+
+    # Merge isolated 1-word phrases with adjacent phrase when separated by <= hard_gap_sec
+    merged_phrases: list[list[dict[str, Any]]] = []
+    for i in range(len(phrases)):
+        p = phrases[i]
+        if len(p) == 1:
+            next_p = phrases[i + 1] if i + 1 < len(phrases) else None
+            prev_p = merged_phrases[-1] if merged_phrases else None
+            can_join_next = next_p is not None and (next_p[0]["start"] - p[0]["end"]) <= hard_gap_sec
+            can_join_prev = prev_p is not None and (p[0]["start"] - prev_p[-1]["end"]) <= hard_gap_sec
+            if can_join_next and next_p is not None:
+                phrases[i + 1] = [p[0], *next_p]
+                continue
+            if can_join_prev and prev_p is not None:
+                merged_phrases[-1] = [*prev_p, p[0]]
+                continue
+        merged_phrases.append(p)
+
+    # 2. Pack each phrase into 2-4 word chunks (<= max_chars), avoiding 1-word trailing orphans
+    raw_chunks: list[list[dict[str, Any]]] = []
+    for phrase in merged_phrases:
+        p_chunks: list[list[dict[str, Any]]] = []
+        buf: list[dict[str, Any]] = []
+        buf_chars = 0
+        for i, w in enumerate(phrase):
+            w_len = len(w["word"])
+            next_chars = buf_chars + (1 if buf else 0) + w_len
+            remaining = len(phrase) - i
+            if buf and (len(buf) >= max_words or (len(buf) >= 2 and next_chars > max_chars)):
+                p_chunks.append(buf)
+                buf = [w]
+                buf_chars = w_len
+            elif len(buf) == 3 and remaining == 2:
+                p_chunks.append(buf)
+                buf = [w]
+                buf_chars = w_len
+            else:
+                buf.append(w)
+                buf_chars = next_chars
+        if buf:
+            if len(buf) == 1 and p_chunks:
+                prev_c = p_chunks[-1]
+                prev_len = len(" ".join(x["word"] for x in prev_c))
+                if len(prev_c) < max_words and prev_len + 1 + len(buf[0]["word"]) <= max_chars + 2:
+                    prev_c.append(buf[0])
+                elif len(prev_c) >= 3:
+                    borrowed = prev_c.pop()
+                    p_chunks.append([borrowed, buf[0]])
+                else:
+                    p_chunks.append(buf)
+            else:
+                p_chunks.append(buf)
+        raw_chunks.extend(p_chunks)
+
+    # 3. Assign non-overlapping display windows matching Subtitles.tsx
+    cues: list[dict[str, Any]] = []
+    prev_end = 0.0
+    for i, ch in enumerate(raw_chunks):
+        start = max(prev_end, max(0.0, ch[0]["start"] - 0.04))
+        raw_end = ch[-1]["end"] + 0.18
+        if i + 1 < len(raw_chunks):
+            next_start = max(0.0, raw_chunks[i + 1][0]["start"] - 0.04)
+            if raw_end >= next_start - 0.02:
+                end = max(start, next_start)
+            else:
+                end = max(start, min(raw_end, next_start - 0.02))
+        else:
+            end = max(start, raw_end)
+        if end <= start:
+            end = start + 0.10
+        prev_end = end
+        cues.append(
+            {
+                "index": i + 1,
+                "start": start,
+                "end": end,
+                "text": " ".join(x["word"] for x in ch),
+            }
+        )
+    return cues
+
+
+def write_srt_from_words(words: list[dict[str, Any]], srt_path: Path) -> int:
+    cues = chunk_words_for_srt(words)
+    blocks = [
+        f"{c['index']}\n{format_srt_timestamp(c['start'])} --> {format_srt_timestamp(c['end'])}\n{c['text']}\n"
+        for c in cues
+    ]
+    srt_path.parent.mkdir(parents=True, exist_ok=True)
+    srt_path.write_text("\n".join(blocks), encoding="utf-8")
+    return len(cues)
+
+
+def resolve_video_slug(video: dict[str, Any], repo: Path) -> str | None:
+    slug = str(video.get("slug", "")).strip()
+    if slug:
+        return slug
+    comp_id = str(video.get("id", "")).strip()
+    root_tsx = repo / "remotion" / "src" / "Root.tsx"
+    if comp_id and root_tsx.is_file():
+        src = root_tsx.read_text(encoding="utf-8")
+        comp_to_slug: dict[str, str] = {}
+        for m in re.finditer(r'import\s+\{([^}]+)\}\s+from\s+["\']\./videos/([^/"\']+)/Bridge["\']', src):
+            s = m.group(2).strip()
+            for sym in m.group(1).split(","):
+                sym = sym.strip().split(" as ")[-1].strip()
+                if sym:
+                    comp_to_slug[sym] = s
+        for m in re.finditer(r"<Composition\b([^>]+)>", src, flags=re.S):
+            attrs = m.group(1)
+            mid = re.search(r'\bid=["\']([^"\']+)["\']', attrs)
+            mcomp = re.search(r"\bcomponent=\{\s*([A-Za-z0-9_]+)\s*\}", attrs)
+            if mid and mcomp and mid.group(1).strip() == comp_id:
+                found = comp_to_slug.get(mcomp.group(1).strip())
+                if found:
+                    return found
+    if comp_id:
+        base = comp_id[:-5] if comp_id.endswith("Short") and len(comp_id) > 5 else comp_id
+        snake = re.sub(r"(?<!^)(?=[A-Z])", "_", base).lower()
+        return snake
+    return None
+
+
 async def process_video(video: dict[str, Any], defaults: dict[str, Any], repo: Path, update_shots: bool) -> None:
     comp_id = video["id"]
     voice = video.get("voice", defaults.get("voice", DEFAULT_VOICE))
@@ -270,6 +432,19 @@ async def process_video(video: dict[str, Any], defaults: dict[str, Any], repo: P
             f"Overlap at word {i}: {all_words[i-1]} vs {all_words[i]}"
         )
 
+    # Export SRT subtitles matching Subtitles.tsx 2-4 word chunks
+    srt_path = voice_dir / "subtitles.srt"
+    srt_cues = write_srt_from_words(all_words, srt_path)
+
+    # Automatically sync words.json -> remotion/src/videos/<slug>/words.json if scene directory exists
+    synced_words_path: Path | None = None
+    slug = resolve_video_slug(video, repo)
+    if slug:
+        scene_dir = repo / "remotion" / "src" / "videos" / slug
+        if scene_dir.is_dir():
+            synced_words_path = scene_dir / "words.json"
+            shutil.copy2(words_path, synced_words_path)
+
     # Build shot frame boundaries from segment end times
     shots_list = []
     prev_f = 0
@@ -296,6 +471,9 @@ async def process_video(video: dict[str, Any], defaults: dict[str, Any], repo: P
     dur = len(audio) / SR
     print(f"  voice.wav : {wav_path} ({dur:.3f}s, {total_frames}f @ {fps}fps, {SR}Hz mono 24-bit)")
     print(f"  words.json: {words_path} ({len(all_words)} words, {len(all_words)/dur:.2f} w/s, 0 overlaps)")
+    print(f"  subtitles : {srt_path} ({srt_cues} cues)")
+    if synced_words_path is not None:
+        print(f"  synced    : {synced_words_path}")
     for rec in seg_records:
         print(f"    [{rec['id']}] {rec['tag']:12s}: {rec['speech_start']:6.3f}s -> {rec['speech_end']:6.3f}s (f{rec['frame_a']}..f{rec['frame_b']})")
 

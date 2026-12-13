@@ -1,0 +1,32 @@
+[
+  {
+    "word": "Chào",
+    "start": 0.2,
+    "end": 0.9
+  },
+  {
+    "word": "mừng",
+    "start": 0.9,
+    "end": 1.65
+  },
+  {
+    "word": "bạn",
+    "start": 1.65,
+    "end": 2.4
+  },
+  {
+    "word": "đến",
+    "start": 2.75,
+    "end": 3.55
+  },
+  {
+    "word": "câu",
+    "start": 3.55,
+    "end": 4.45
+  },
+  {
+    "word": "chuyện",
+    "start": 4.45,
+    "end": 5.35
+  }
+]
